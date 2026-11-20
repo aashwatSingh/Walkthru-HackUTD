@@ -110,7 +110,7 @@ export default function ComparatorModal({ row, rows = [], onNavigate, onClose, o
       )}
 
       {row.dispute_reason && (
-        <div className="mt-4 flex gap-2.5 rounded-lg border border-warn/45 bg-warn/10 p-3 text-sm text-[#ffe3a1]">
+        <div className="mt-4 flex gap-2.5 rounded-lg border border-warn/45 bg-warn/10 p-3 text-sm text-[#6b4300]">
           <MessageSquareWarning size={17} className="mt-0.5 shrink-0 text-warn" aria-hidden />
           <p><b>Student dispute</b> (<span className="font-mono text-xs">{fmtUtc(row.disputed_at)}</span>): {row.dispute_reason}</p>
         </div>
@@ -119,7 +119,7 @@ export default function ComparatorModal({ row, rows = [], onNavigate, onClose, o
       {ai && <div className="mt-4"><AiItemCard result={ai} row={row} onApply={async (r) => resolve(r.suggested_status, r.suggested_fine || 0, 'Suggestion applied', 'ai')} applying={busy === 'ai'} /></div>}
 
       <section className="well mt-4 space-y-3 p-4">
-        <h3 className="flex items-center gap-2 font-semibold"><Scale size={17} className="text-lilac" /> Resolution <span className="fact ml-auto font-normal">every decision is logged</span></h3>
+        <h3 className="flex items-center gap-2 font-semibold"><Scale size={17} className="text-clay" /> Resolution <span className="fact ml-auto font-normal">every decision is logged</span></h3>
         {!assess && <p className="rounded-lg border border-line p-2.5 text-sm text-muted-foreground">Items can be assessed after the student submits move-out (this unit is {row.inspection_phase.replaceAll('_', ' ').toLowerCase()}).</p>}
         <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
           <label className="label">Comment{disputed && <span className="text-blush"> (required for disputes)</span>}

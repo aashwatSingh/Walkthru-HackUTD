@@ -1,16 +1,16 @@
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { STATUS_META, money } from '../lib/format.js';
 
-const TIP = { background: '#171130', border: '1px solid rgba(0,240,255,0.45)', borderRadius: 8, color: '#efedf8', fontFamily: 'JetBrains Mono, monospace', fontSize: 12, boxShadow: '0 10px 30px -8px rgba(0,0,0,0.8)' };
-const AXIS = { fontSize: 11.5, fill: '#a8a2c4', fontFamily: 'Archivo, sans-serif' };
+const TIP = { background: '#ffffff', border: '1px solid #E5DDD2', borderRadius: 10, color: '#1F1C18', boxShadow: '0 12px 32px -12px rgba(31,28,24,0.18)', fontFamily: 'IBM Plex Mono, monospace', fontSize: 12 };
+const AXIS = { fontSize: 11.5, fill: '#6B6359', fontFamily: 'Plus Jakarta Sans, sans-serif' };
 const STATUSES = ['NO_CHANGE', 'PRE_EXISTING_DAMAGE', 'NEW_DAMAGE_BILLABLE', 'DISPUTE_UNDER_REVIEW'];
 
 // A legend entry that is also a filter toggle.
 function Key({ color, on, dim, onClick, children, count }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on}
-      className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[12.5px] font-medium transition-[background-color,border-color,opacity,box-shadow] duration-150 ${on ? 'border-white/30 bg-white/[0.08] text-foreground shadow-[0_0_14px_-4px_rgb(255_255_255/0.4)]' : 'border-transparent text-soft hover:border-line hover:bg-white/[0.04]'} ${dim ? 'opacity-45' : ''}`}>
-      <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: color, boxShadow: `0 0 8px ${color}` }} />
+      className={`tap flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[12.5px] font-medium transition-[background-color,border-color,opacity,box-shadow] duration-150 ${on ? 'border-clay/40 bg-clay-soft text-ink' : 'border-transparent text-walnut hover:border-sand hover:bg-linen'} ${dim ? 'opacity-45' : ''}`}>
+      <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: color,  }} />
       {children}{count !== undefined && <span className="font-mono text-[11px] text-muted-foreground">{count}</span>}
     </button>
   );
@@ -34,13 +34,13 @@ export default function Charts({ summary, filters, onFilter }) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={byBuilding} margin={{ left: -10, right: 8, top: 6 }} barCategoryGap="28%">
               <defs>
-                <linearGradient id="g-waived" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#00F0FF" /><stop offset="100%" stopColor="#00F0FF" stopOpacity={0.35} /></linearGradient>
-                <linearGradient id="g-billable" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#FF2A6D" /><stop offset="100%" stopColor="#FF2A6D" stopOpacity={0.35} /></linearGradient>
+                <linearGradient id="g-waived" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3A6B56" /><stop offset="100%" stopColor="#3A6B56" /></linearGradient>
+                <linearGradient id="g-billable" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#B33A3A" /><stop offset="100%" stopColor="#B33A3A" /></linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="2 5" vertical={false} stroke="rgba(170,150,255,0.16)" />
-              <XAxis dataKey="building" tick={AXIS} stroke="rgba(170,150,255,0.25)" tickLine={false} />
-              <YAxis tickFormatter={(v) => `$${v}`} tick={{ ...AXIS, fontFamily: 'JetBrains Mono, monospace', fontSize: 11 }} stroke="transparent" tickLine={false} />
-              <Tooltip formatter={(v) => money(v)} cursor={{ fill: 'rgba(0,240,255,0.07)' }} contentStyle={TIP} labelStyle={{ color: '#00F0FF', fontFamily: 'Archivo, sans-serif', fontWeight: 600 }} />
+              <CartesianGrid strokeDasharray="2 5" vertical={false} stroke="rgba(31,28,24,0.08)" />
+              <XAxis dataKey="building" tick={AXIS} stroke="#E5DDD2" tickLine={false} />
+              <YAxis tickFormatter={(v) => `$${v}`} tick={{ ...AXIS, fontFamily: 'IBM Plex Mono, monospace', fontSize: 11 }} stroke="transparent" tickLine={false} />
+              <Tooltip formatter={(v) => money(v)} cursor={{ fill: 'rgba(31,28,24,0.04)' }} contentStyle={TIP} labelStyle={{ color: '#1F1C18', fontFamily: 'Plus Jakarta Sans, sans-serif', fontWeight: 700 }} />
               {[['waived', 'Waived (pre-existing)', 'url(#g-waived)'], ['billable', 'New damage (billable)', 'url(#g-billable)']].map(([key, name, fill]) => (
                 <Bar key={key} isAnimationActive={false} dataKey={key} name={name} fill={fill} radius={[4, 4, 0, 0]} cursor="pointer"
                   onClick={(d) => toggle('building', pick(d, 'building'))}>
@@ -52,10 +52,10 @@ export default function Charts({ summary, filters, onFilter }) {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-1" role="group" aria-label="Filter by building">
           {byBuilding.map((b) => (
-            <Key key={b.building} color="#9d4edd" on={filters.building === b.building} dim={filters.building && filters.building !== b.building} onClick={() => toggle('building', b.building)}>{b.building}</Key>
+            <Key key={b.building} color="#1F1C18" on={filters.building === b.building} dim={filters.building && filters.building !== b.building} onClick={() => toggle('building', b.building)}>{b.building}</Key>
           ))}
           <span className="ml-auto flex items-center gap-3 text-[12px] text-muted-foreground">
-            <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-[3px] bg-neon" /> Waived</span>
+            <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-[3px] bg-[#3A6B56]" /> Waived</span>
             <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-[3px] bg-alert" /> Billable</span>
           </span>
         </div>
@@ -67,11 +67,11 @@ export default function Charts({ summary, filters, onFilter }) {
         <div className="relative mt-3 h-60">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
-              <Pie isAnimationActive={false} data={byStatus} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="88%" paddingAngle={3} stroke="#0d0a18" strokeWidth={3} cursor="pointer"
+              <Pie isAnimationActive={false} data={byStatus} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="88%" paddingAngle={3} stroke="#ffffff" strokeWidth={3} cursor="pointer"
                 onClick={(d) => toggle('status', pick(d, 'key'))}>
                 {byStatus.map((d) => <Cell key={d.key} fill={STATUS_META[d.key].color} fillOpacity={filters.status && filters.status !== d.key ? 0.22 : 1} />)}
               </Pie>
-              <Tooltip contentStyle={TIP} itemStyle={{ color: '#efedf8' }} />
+              <Tooltip contentStyle={TIP} itemStyle={{ color: '#1F1C18' }} />
             </PieChart>
           </ResponsiveContainer>
           <p className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center" aria-hidden>

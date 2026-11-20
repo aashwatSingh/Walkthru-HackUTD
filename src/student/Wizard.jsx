@@ -124,8 +124,8 @@ export default function Wizard({ unit, items, onItemChanged, onSubmitted }) {
             const on = i === step;
             return (
               <button key={it.id} type="button" onClick={() => goTo(i)} aria-label={`Go to step ${i + 1}`} aria-current={on ? 'step' : undefined} title={it.item_name}
-                className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-left sm:justify-start transition-[background-color,border-color,box-shadow] duration-150 ${on ? 'is-on' : 'border-line bg-void/40 hover:border-cyan-400/40 hover:bg-white/[0.04]'}`}>
-                <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold transition-colors duration-300 ${shot ? 'bg-matrix text-void shadow-[0_0_10px_rgb(0_255_157/0.6)]' : on ? 'bg-neon/20 text-neon' : 'bg-white/10 text-muted-foreground'}`}>
+                className={`tap flex min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-left sm:justify-start transition-[background-color,border-color,box-shadow] duration-150 ${on ? 'is-on' : 'border-sand bg-paper hover:border-sand-strong hover:bg-alabaster'}`}>
+                <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold transition-colors duration-300 ${shot ? 'bg-sage text-white' : on ? 'bg-clay text-white' : 'bg-linen text-walnut'}`}>
                   {shot ? <Check size={12} strokeWidth={3} aria-hidden /> : i + 1}
                 </span>
                 <span className={`hidden truncate text-[11.5px] font-medium sm:block ${on ? 'text-neon' : shot ? 'text-soft' : 'text-muted-foreground'}`} aria-hidden>{it.item_name.split(/[&(]/)[0].trim()}</span>
@@ -147,16 +147,16 @@ export default function Wizard({ unit, items, onItemChanged, onSubmitted }) {
         </div>
 
         {phase === 'after' && (
-          <div className="rounded-lg border border-violet/35 bg-violet/[0.08] p-3">
-            <p className="mb-2 text-sm font-semibold text-[#e4d6ff]">Match this angle: your locked move-in photo</p>
+          <div className="rounded-xl border border-sand bg-alabaster p-3">
+            <p className="mb-2 text-sm font-semibold text-ink">Match this angle: your locked move-in photo</p>
             <div className="flex gap-3">
               <EvidenceFrame small className="size-28 shrink-0">
                 <MediaView path={item.before_media_path} type={item.before_media_type} alt="Move-in reference" className="size-28" zoom />
               </EvidenceFrame>
               <div className="min-w-0 text-sm">
-                <p className="fact text-[#e4d6ff]">{fmtUtc(item.before_captured_at)}</p>
-                <p className="mt-1.5"><span className="chip border-violet/50 bg-violet/15 text-lilac"><Lock size={11} aria-hidden /> Locked at move-in</span></p>
-                {item.before_notes && <p className="mt-1.5 text-[#e4d6ff]">“{item.before_notes}”</p>}
+                <p className="fact text-[#3d3d3d]">{fmtUtc(item.before_captured_at)}</p>
+                <p className="mt-1.5"><span className="chip border-sage/25 bg-sage-soft text-sage"><Lock size={11} aria-hidden /> Locked at move-in</span></p>
+                {item.before_notes && <p className="mt-1.5 text-[#3d3d3d]">“{item.before_notes}”</p>}
               </div>
             </div>
           </div>
@@ -165,10 +165,10 @@ export default function Wizard({ unit, items, onItemChanged, onSubmitted }) {
         {path && !retaking ? (
           <div className="space-y-2.5">
             <div className="relative">
-              <EvidenceFrame label={`${unit.unit_code} · ${phaseName.toUpperCase()}`} right={<span className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-matrix shadow-[0_0_6px_#00ff9d]" aria-hidden /> STORED</span>}
-                className={fresh === item.id ? 'border-cyan-400/50 shadow-[0_0_34px_-10px_rgb(0_240_255/0.6)]' : ''}>
+              <EvidenceFrame label={`${unit.unit_code} · ${phaseName.toUpperCase()}`} right={<span className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-matrix" aria-hidden /> STORED</span>}
+                className={fresh === item.id ? 'border-clay/50' : ''}>
                 <MediaView path={path} type={type} alt={`${item.item_name} ${phase === 'before' ? 'move-in' : 'move-out'}`} className="max-h-96 w-full" zoom />
-                {checking && <span aria-hidden className="animate-scan pointer-events-none absolute inset-x-0 top-0 z-[4] h-[10%] bg-gradient-to-b from-transparent via-violet/50 to-transparent" />}
+                {checking && <span aria-hidden className="animate-scan pointer-events-none absolute inset-x-0 top-0 z-[4] h-[10%] bg-gradient-to-b from-transparent via-clay/30 to-transparent" />}
                 {fresh === item.id && <span aria-hidden className="animate-shutter pointer-events-none absolute inset-0 z-[5] bg-white opacity-0" />}
               </EvidenceFrame>
             </div>
@@ -188,8 +188,8 @@ export default function Wizard({ unit, items, onItemChanged, onSubmitted }) {
           <div className="space-y-2">
             {busy ? (
               <div className="relative overflow-hidden rounded-lg border border-cyan-400/40 bg-cyan-400/[0.06] p-7 text-center" role="status">
-                <p className="flex items-center justify-center gap-2.5 text-sm font-medium text-cyan-50"><Loader2 size={17} className="animate-spin text-neon" /> Uploading… server is fingerprinting (SHA-256)</p>
-                <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-neon shadow-[0_0_10px_#00f0ff]" style={{ animation: 'fill-x 1.4s var(--ease-expo) both' }} />
+                <p className="flex items-center justify-center gap-2.5 text-sm font-medium text-ink"><Loader2 size={17} className="animate-spin text-neon" /> Uploading… server is fingerprinting (SHA-256)</p>
+                <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-neon" style={{ animation: 'fill-x 1.4s var(--ease-expo) both' }} />
               </div>
             ) : <MediaCapture item={item} unit={unit} phase={phase} onCapture={handleCapture} />}
             {retaking && !busy && <button onClick={() => setRetaking(false)} className="btn btn-ghost w-full text-muted-foreground">Keep the current photo</button>}
@@ -212,7 +212,7 @@ export default function Wizard({ unit, items, onItemChanged, onSubmitted }) {
       </section>
 
       {/* Actions stay within thumb reach on a phone */}
-      <div className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-void/90 px-4 py-3 backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
         <div className="flex gap-3">
           <button disabled={step === 0} onClick={() => goTo(step - 1, false)} className="btn btn-outline btn-lg"><ChevronLeft size={18} /> Back</button>
           {!last ? (

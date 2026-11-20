@@ -172,22 +172,21 @@ export default function CameraCapture({
   // ---------- UI ----------
   // Viewfinder: corner brackets, scanlines and a caption bar. All overlays ignore pointer events.
   const hudBar = (status) => (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-[4] bg-gradient-to-b from-black/85 to-transparent px-3 pb-6 pt-2.5 font-mono text-[10px] tracking-[0.05em] text-cyan-100/90">
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-[4] bg-gradient-to-b from-ink/80 to-transparent px-3 pb-6 pt-2.5 font-mono text-[10px] tracking-[0.05em] text-white/90">
       <div className="flex items-center justify-between gap-2">
         <span className="truncate">UNIT {unitCode || "----"}{phaseLabel ? ` · ${phaseLabel}` : ""}</span>
         <span className="flex shrink-0 items-center gap-1.5">{status}</span>
       </div>
-      <HudClock className="mt-0.5 block text-cyan-100/65" />
+      <HudClock className="mt-0.5 block text-white/65" />
     </div>
   );
 
   if (error) {
     return (
-      <div className="viewfinder scanlines relative flex aspect-[4/3] flex-col items-center justify-center gap-2 overflow-hidden rounded-lg border border-alert/40 bg-[#0b0710] p-6 text-center">
-        {hudBar(<><span className="size-1.5 rounded-full bg-alert" aria-hidden /> NO SIGNAL</>)}
-        <span className="flex size-11 items-center justify-center rounded-xl border border-alert/50 bg-alert/10 text-blush"><CameraOff size={22} aria-hidden /></span>
-        <p className="text-sm font-semibold text-blush">Camera unavailable</p>
-        <p className="max-w-xs text-sm text-[#ffd0dd]">{error}</p>
+      <div role="alert" className="relative flex aspect-[4/3] flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-sand bg-linen p-6 text-center">
+        <span className="flex size-11 items-center justify-center rounded-full border border-brick/25 bg-brick-soft text-brick"><CameraOff size={22} aria-hidden /></span>
+        <p className="text-sm font-semibold text-ink">Camera unavailable</p>
+        <p className="max-w-xs text-sm text-walnut">{error}</p>
       </div>
     );
   }
@@ -195,7 +194,7 @@ export default function CameraCapture({
   if (preview) {
     return (
       <div className="animate-fade flex flex-col gap-3">
-        <div className="viewfinder scanlines relative overflow-hidden rounded-lg border border-cyan-400/50 bg-black shadow-[0_0_30px_-8px_rgb(0_240_255/0.5)]">
+        <div className="viewfinder scanlines relative overflow-hidden rounded-2xl border border-sand bg-ink">
           {preview.kind === "photo" ? (
             <img src={preview.url} alt="Captured" className="w-full" />
           ) : (
@@ -218,7 +217,7 @@ export default function CameraCapture({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className={`viewfinder scanlines relative overflow-hidden rounded-lg border bg-black transition-[border-color,box-shadow] duration-300 ${recording ? "border-alert/70 shadow-[0_0_30px_-8px_rgb(255_42_109/0.6)]" : "border-cyan-400/30"}`}>
+      <div className={`viewfinder scanlines relative overflow-hidden rounded-2xl border bg-ink transition-[border-color,box-shadow] duration-300 ${recording ? "border-brick/70" : "border-sand"}`}>
         <video ref={videoRef} playsInline muted autoPlay className="aspect-[3/4] w-full object-cover" />
         {hudBar(recording
           ? <><span className="live-dot bg-alert" aria-hidden /> <span className="text-blush">REC {String(seconds).padStart(2, "0")}s / {maxVideoSeconds}s</span></>
@@ -234,14 +233,14 @@ export default function CameraCapture({
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
         <div>
           {allowVideo && (
-            <div className="inline-flex rounded-lg border border-line bg-void/60 p-0.5 text-[13px]" role="group" aria-label="Capture mode">
+            <div className="inline-flex rounded-lg border border-line bg-paper p-0.5 text-[13px]" role="group" aria-label="Capture mode">
               {[["photo", Camera], ["video", Video]].map(([m, Icon]) => (
                 <button
                   key={m}
                   disabled={recording}
                   onClick={() => setMode(m)}
                   aria-pressed={mode === m}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium capitalize transition-[background-color,color,box-shadow] duration-150 disabled:opacity-50 ${mode === m ? "bg-cyan-400/15 text-neon shadow-[0_0_16px_-6px_rgb(0_240_255/0.7)]" : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground"}`}
+                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium capitalize transition-[background-color,color,box-shadow] duration-150 disabled:opacity-50 ${mode === m ? "bg-cyan-400/15 text-neon" : "text-muted-foreground hover:bg-ink/[0.04] hover:text-foreground"}`}
                 >
                   <Icon size={14} aria-hidden />{m}
                 </button>
@@ -251,14 +250,14 @@ export default function CameraCapture({
         </div>
 
         {mode === "photo" ? (
-          <button onClick={takePhoto} aria-label="Take photo" className="group relative flex size-[68px] items-center justify-center rounded-full border-2 border-cyan-300 shadow-[0_0_22px_rgb(0_240_255/0.45)] transition-[transform,box-shadow] duration-150 hover:shadow-[0_0_34px_rgb(0_240_255/0.75)] active:scale-90">
-            <span className="size-12 rounded-full bg-neon transition-colors group-hover:bg-white" />
+          <button onClick={takePhoto} aria-label="Take photo" className="group relative flex size-[68px] items-center justify-center rounded-full border-[3px] border-ink transition-[transform,box-shadow] duration-150 active:scale-90">
+            <span className="size-12 rounded-full bg-ink transition-colors group-hover:bg-mark" />
           </button>
         ) : (
           <button
             onClick={recording ? stopRecording : startRecording}
             aria-label={recording ? "Stop recording" : "Start recording"}
-            className="flex size-[68px] items-center justify-center rounded-full border-2 border-alert/80 shadow-[0_0_22px_rgb(255_42_109/0.45)] transition-[transform,box-shadow] duration-150 hover:shadow-[0_0_34px_rgb(255_42_109/0.75)] active:scale-90"
+            className="flex size-[68px] items-center justify-center rounded-full border-2 border-alert/80 transition-[transform,box-shadow] duration-150 active:scale-90"
           >
             <span className={`bg-alert transition-all duration-200 ${recording ? "size-6 rounded-md" : "size-12 rounded-full"}`} />
           </button>

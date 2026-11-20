@@ -3,10 +3,10 @@ import { Ticker } from '../components/ui.jsx';
 import { money } from '../lib/format.js';
 
 const TONE = {
-  violet: { ink: 'text-foreground', on: 'border-lilac/70 bg-violet/15 shadow-[0_0_24px_-6px_rgb(157_78_221/0.7)]' },
-  cyan: { ink: 'text-neon', on: 'border-cyan-400/70 bg-cyan-400/[0.1] shadow-[0_0_24px_-6px_rgb(0_240_255/0.7)]' },
-  amber: { ink: 'text-warn', on: 'border-warn/70 bg-warn/[0.1] shadow-[0_0_24px_-6px_rgb(255_184_0/0.7)]' },
-  rose: { ink: 'text-blush', on: 'border-alert/70 bg-alert/[0.1] shadow-[0_0_24px_-6px_rgb(255_42_109/0.7)]' },
+  violet: { ink: 'text-ink' },
+  cyan: { ink: 'text-sage' },
+  amber: { ink: 'text-ochre-ink' },
+  rose: { ink: 'text-brick-hover' },
 };
 
 // Four readouts that are also controls: three of them filter the item table to the rows behind the number.
@@ -20,24 +20,25 @@ export default function KpiCards({ summary, status, onStatus, onRooms }) {
     { label: 'Confirmed billable', value: money(billable), sub: 'new damage charges', tone: 'rose', lit: 'rose', filter: 'NEW_DAMAGE_BILLABLE' },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {cells.map((c, i) => {
+    <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-sand bg-paper shadow-warm lg:grid-cols-4">
+      {cells.map((c) => {
         const on = !!c.filter && status === c.filter;
         const t = TONE[c.tone];
         return (
-          <button key={c.label} type="button" data-lit={c.lit} aria-pressed={c.filter ? on : undefined}
+          <button key={c.label} type="button" aria-pressed={c.filter ? on : undefined}
             onClick={() => (c.filter ? onStatus(on ? undefined : c.filter) : onRooms())}
             title={c.filter ? (on ? 'Show all items again' : 'Show only these items in the table') : 'Jump to the rooms'}
-            className={`animate-rise group rounded-xl border p-4 text-left transition-[background-color,border-color,box-shadow] duration-200 ${on ? t.on : 'border-line bg-obsidian hover:bg-royal'}`}
-            style={{ animationDelay: `${i * 50}ms` }}>
-            <span className="flex items-center justify-between gap-2 text-[12.5px] font-medium text-muted-foreground">
+            className={`group relative border-sand p-4 text-left transition-colors duration-200 sm:p-5 [&:nth-child(odd)]:border-r [&:nth-child(-n+2)]:border-b lg:[&:nth-child(-n+2)]:border-b-0 lg:[&:not(:last-child)]:border-r ${on ? 'bg-clay-soft' : 'hover:bg-alabaster'}`}
+            >
+            <span className="flex items-center justify-between gap-2 text-[12.5px] font-medium text-walnut">
               {c.label}
               <span aria-hidden className={`flex items-center gap-1 text-[11px] transition-opacity duration-200 ${on ? `${t.ink} opacity-100` : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'}`}>
                 {c.filter ? <><Filter size={11} /> {on ? 'filtering' : 'filter'}</> : <><ArrowDown size={11} /> rooms</>}
               </span>
             </span>
-            <span className={`mt-1.5 block font-mono text-[26px] font-semibold leading-none tabular-nums ${t.ink}`} data-testid={`kpi-${c.label}`}><Ticker value={c.value} /></span>
-            <span className="mt-1.5 block text-xs text-muted-foreground">{c.sub}</span>
+            <span className={`mt-1.5 block font-heading text-[30px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${t.ink}`} data-testid={`kpi-${c.label}`}><Ticker value={c.value} /></span>
+            <span className="mt-2 block text-xs text-stone">{c.sub}</span>
+            {on && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-clay" />}
           </button>
         );
       })}

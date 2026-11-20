@@ -11,7 +11,7 @@ export default function CompareSlider({ beforePath, afterPath, aspect }) {
     Promise.all([getMediaUrl(beforePath), getMediaUrl(afterPath)]).then(([b, a]) => live && setUrls({ b, a }));
     return () => { live = false; };
   }, [beforePath, afterPath]);
-  if (!urls.b || !urls.a) return <div className={`animate-pulse rounded-lg bg-violet/10 ${aspect || 'aspect-[4/3]'}`} />;
+  if (!urls.b || !urls.a) return <div className={`skeleton ${aspect || 'aspect-[4/3]'}`} />;
   return (
     <div>
       <Wipe beforeUrl={urls.b} afterUrl={urls.a} aspect={aspect} onMove={setPos} />

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-// The WalkThru mark (public/brand/walkthrough-mark.png), in a viewfinder frame: the same corner brackets that
-// frame every evidence photo.
-export function Mark({ size = 44, className = '' }) {
+
+// The WalkThru mark: the white W-on-T logo on a black tile, exactly as it was drawn.
+export function Mark({ size = 40, className = '' }) {
   return (
     <span style={{ width: size, height: size }}
-      className={`viewfinder viewfinder-sm flex shrink-0 items-center justify-center rounded-md border border-cyan-400/40 bg-cyan-400/10 text-neon transition-[box-shadow,border-color,background-color] duration-200 ${className}`}>
-      <img src="/brand/walkthrough-mark.png" alt="" width={Math.round(size * 0.56)} height={Math.round(size * 0.56 * 437 / 292)} className="h-auto w-[56%] select-none" draggable={false} />
+      className={`flex shrink-0 items-center justify-center rounded-[10px] bg-ink transition-[box-shadow] duration-200 ${className}`}>
+      <img src="/brand/walkthrough-mark.png" alt="" width={Math.round(size * 0.58)} height={Math.round(size * 0.58 * 437 / 292)}
+        className="h-auto w-[58%] select-none" draggable={false} />
     </span>
   );
 }
@@ -14,38 +15,30 @@ export function Mark({ size = 44, className = '' }) {
 export function Logo({ to = '/', className = '' }) {
   return (
     <Link to={to} className={`group flex items-center gap-2.5 rounded-md ${className}`}>
-      <Mark className="group-hover:border-cyan-300 group-hover:bg-cyan-400/20 group-hover:shadow-[0_0_18px_rgb(0_240_255/0.45)]" />
-      <span className="display text-[17px] tracking-[-0.01em]">WalkThru</span>
+      <Mark className="group-hover:shadow-[0_0_0_3px_rgba(198,90,53,0.35)]" />
+      <span className="font-heading text-[21px] font-semibold tracking-[-0.02em] text-ink">WalkThru</span>
     </Link>
   );
 }
 
-// Scroll reveal that can never ship a blank section: content is visible by default, and only elements that
-// start below the fold are hidden, then revealed when they scroll in (or after a safety timeout).
+// Scroll reveal that never hides anything: content is always visible (to people, crawlers, link previews and
+// print). An element that starts below the fold plays a short rise once it scrolls into view.
 export function Reveal({ children, delay = 0, className = '', as: Tag = 'div' }) {
   const ref = useRef(null);
-  const [state, setState] = useState('shown');
+  const [play, setPlay] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el || !('IntersectionObserver' in window)) return undefined;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
-    if (el.getBoundingClientRect().top < window.innerHeight * 0.9) return undefined; // already on screen: never hide
-    setState('waiting');
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setState('shown');
-          io.disconnect();
-        }
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
-    );
+    if (el.getBoundingClientRect().top < window.innerHeight * 0.9) return undefined; // already on screen
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setPlay(true); io.disconnect(); }
+    }, { threshold: 0.12 });
     io.observe(el);
-    const safety = setTimeout(() => setState('shown'), 6000);
-    return () => { io.disconnect(); clearTimeout(safety); };
+    return () => io.disconnect();
   }, []);
   return (
-    <Tag ref={ref} data-reveal={state} className={className} style={{ transitionDelay: `${delay}ms` }}>
+    <Tag ref={ref} data-reveal={play ? 'play' : undefined} className={className} style={play ? { animationDelay: `${delay}ms` } : undefined}>
       {children}
     </Tag>
   );
@@ -66,3 +59,8 @@ export function useInView(threshold = 0.3) {
   }, [threshold]);
   return [ref, seen];
 }
+
+// A numbered evidence marker (the yellow tent investigators set beside each piece of evidence).
+export const EvidenceMarker = ({ n, className = '', label }) => (
+  <span className={`marker ${className}`} aria-label={label} role={label ? 'img' : undefined}><span aria-hidden={!!label}>{n}</span></span>
+);

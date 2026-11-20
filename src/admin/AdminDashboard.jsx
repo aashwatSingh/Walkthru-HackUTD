@@ -11,7 +11,6 @@ import ComparatorModal from './ComparatorModal.jsx';
 import AiReviewPanel from './AiReviewPanel.jsx';
 import { getAiReviews, getDashboardPage, getDashboardSummary, getInspectionItems, getSetupChecks, getUnitsPage, openMoveOut } from '../lib/dbService.js';
 
-const LIT = { MOVE_IN_OPEN: '', MOVE_IN_LOCKED: 'violet', MOVE_OUT_OPEN: 'amber', COMPLETED: 'matrix' };
 const PAGE_SIZE = 50;      // table rows per page
 const ROOMS_PER_PAGE = 8;  // room cards per page
 const EMPTY = { units: 0, inspected: 0, items: 0, saved: 0, billable: 0, disputes: 0, by_building: [], by_status: [], buildings: [], zones: [], unit_codes: [] };
@@ -164,7 +163,7 @@ export default function AdminDashboard() {
             <ul className="mt-2 space-y-1.5 text-sm text-soft">
               {setup.checks.map((c) => (
                 <li key={c.text} className="flex gap-2.5">
-                  <span aria-hidden className={`mt-[7px] size-1.5 shrink-0 rounded-full ${c.level === 'bad' ? 'bg-alert shadow-[0_0_6px_#ff2a6d]' : 'bg-warn'}`} />
+                  <span aria-hidden className={`mt-[7px] size-1.5 shrink-0 rounded-full ${c.level === 'bad' ? 'bg-alert' : 'bg-warn'}`} />
                   <span>{c.text}</span>
                 </li>
               ))}
@@ -192,8 +191,8 @@ export default function AdminDashboard() {
               const selected = filters.unitCode === u.unit_code;
               const counted = u.item_count !== undefined;
               return (
-                <div key={u.id} data-lit={LIT[u.inspection_phase] ?? ''} data-testid="unit-card"
-                  className={`flex flex-col gap-3 rounded-xl border p-3.5 transition-[background-color,border-color,box-shadow] duration-200 ${selected ? 'is-on text-foreground' : 'border-line bg-void/50'}`}>
+                <div key={u.id} data-testid="unit-card"
+                  className={`flex flex-col gap-3 rounded-xl border p-3.5 transition-[background-color,border-color,box-shadow] duration-200 ${selected ? 'is-on text-foreground' : 'border-line bg-paper'}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-mono text-[16px] font-semibold text-neon">{u.unit_code}</p>

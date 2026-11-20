@@ -40,11 +40,11 @@ export function AiItemCard({ result, row, brief, onApply, applying }) {
   const pct = Math.round((result.confidence ?? 0) * 100);
   const applied = row && row.condition_status === result.suggested_status && Number(row.estimated_fine) === Number(result.suggested_fine || 0);
   return (
-    <div data-lit="violet" className="space-y-2.5 rounded-xl border border-violet/35 bg-violet/[0.08] p-3.5 text-sm" data-testid="ai-item-card">
+    <div className="space-y-2.5 rounded-2xl border-[1.5px] border-dashed border-walnut/35 bg-paper p-4 text-sm" data-testid="ai-item-card">
       <div className="flex flex-wrap items-center gap-2">
-        <Sparkles size={15} className="text-lilac" />
+        <Sparkles size={15} className="text-clay" />
         <b>{result.item_name || 'Nemotron suggestion'}</b>
-        <span className="text-[12px] text-lilac/80">suggested by Nemotron</span>
+        <span className="text-[12px] text-stone">proposed by Nemotron · not a decision</span>
         <span className="ml-auto"><StatusBadge status={result.suggested_status} /></span>
       </div>
       {(result.error || result.skipped) ? (
@@ -66,7 +66,7 @@ export function AiItemCard({ result, row, brief, onApply, applying }) {
               ))}
             </ul>
           )}
-          {result.rationale && <blockquote className="well px-3 py-2 text-[13px] leading-relaxed text-[#e4d6ff]">“{result.rationale}” <span className="text-muted-foreground">Nemotron</span></blockquote>}
+          {result.rationale && <blockquote className="well px-3 py-2 text-[13px] leading-relaxed text-[#3d3d3d]">“{result.rationale}” <span className="text-muted-foreground">Nemotron</span></blockquote>}
           <p className="font-medium">
             {result.suggested_fine > 0 && <>Suggested fine <b className="font-mono text-blush">{money(result.suggested_fine)}</b> <span className="font-normal text-muted-foreground">(fee schedule, minus nothing from the AI)</span></>}
             {result.waived_if_pre_existing > 0 && <><b className="font-mono text-neon">{money(result.waived_if_pre_existing)}</b> waived (pre-existing)</>}
@@ -74,9 +74,9 @@ export function AiItemCard({ result, row, brief, onApply, applying }) {
           </p>
         </>
       )}
-      {brief && <p className="rounded-lg border border-warn/40 bg-warn/10 p-2.5 text-[#ffe3a1]"><b>AI recommendation:</b> {brief}</p>}
+      {brief && <p className="rounded-lg border border-warn/40 bg-warn/10 p-2.5 text-[#6b4300]"><b>AI recommendation:</b> {brief}</p>}
       {row && (
-        <div className="relative z-[2] flex flex-wrap items-center gap-2 border-t border-dashed border-violet/30 pt-2.5">
+        <div className="relative z-[2] flex flex-wrap items-center gap-2 border-t border-dashed border-sand-strong pt-2.5">
           <span className="text-[12px] font-medium text-muted-foreground">Current</span><StatusBadge status={row.condition_status} />
           {applied ? <span className="animate-tick ml-auto flex items-center gap-1 text-[13px] font-semibold text-matrix"><Check size={14} /> Applied</span> : (
             <button disabled={manual || applying} onClick={() => onApply(result)} className="btn btn-sm btn-primary ml-auto">
@@ -184,11 +184,11 @@ export default function AiReviewPanel({ unit, rows, onApplied }) {
       {state === 'running' && (
         <div className="term relative overflow-hidden p-4" role="status">
           <span aria-hidden className="animate-scan pointer-events-none absolute inset-x-0 top-0 h-[10%] bg-gradient-to-b from-transparent via-cyan-400/20 to-transparent" />
-          <p className="mb-3 flex items-center gap-2 text-[12.5px] text-neon"><span className="live-dot bg-neon" aria-hidden /> Nemotron agent working… <span className="tabular-nums text-cyan-100/70">{pad(elapsed)}s</span></p>
+          <p className="mb-3 flex items-center gap-2 text-[12.5px] text-neon"><span className="live-dot bg-neon" aria-hidden /> Nemotron agent working… <span className="tabular-nums text-muted-foreground">{pad(elapsed)}s</span></p>
           <ol className="space-y-1.5 font-sans text-[13px] text-soft">
             {PLAN.map((p, i) => (
               <li key={p} className="animate-line flex items-center gap-2" style={{ animationDelay: `${i * 120}ms` }}>
-                <span className="flex size-5 items-center justify-center rounded-full border border-violet/40 font-mono text-[10px] text-lilac">{i + 1}</span> {p}
+                <span className="flex size-5 items-center justify-center rounded-full border border-sand-strong text-[10px] font-semibold text-walnut">{i + 1}</span> {p}
               </li>
             ))}
           </ol>
@@ -196,7 +196,7 @@ export default function AiReviewPanel({ unit, rows, onApplied }) {
       )}
 
       {state === 'error' && (
-        <div className="animate-shake rounded-xl border border-alert/50 bg-alert/10 p-4 text-sm text-[#ffd0dd]" role="alert">
+        <div className="animate-shake rounded-xl border border-brick/25 bg-brick-soft p-4 text-sm text-brick-hover" role="alert">
           <p className="flex items-center gap-2 font-semibold text-blush"><X size={16} aria-hidden /> AI review unavailable: manual review still works.</p>
           <p className="mt-1">{error}</p>
           <button onClick={run} className="btn btn-sm btn-danger mt-3">Retry</button>
@@ -205,9 +205,9 @@ export default function AiReviewPanel({ unit, rows, onApplied }) {
 
       {state === 'done' && data && (
         <>
-          <div className={`animate-rise flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-[13px] ${data.mode === 'agent' ? 'border-cyan-400/40 bg-cyan-400/[0.07] text-cyan-50' : 'border-violet/35 bg-violet/10 text-[#e4d6ff]'}`} data-testid="ai-mode">
-            {data.mode === 'agent' ? <Bot size={16} className="text-neon" /> : <Cpu size={16} className="text-lilac" />}
-            <b className={data.mode === 'agent' ? 'text-neon' : ''}>{data.mode === 'agent' ? 'Nemotron agent' : 'Pipeline mode'}</b>
+          <div className={`animate-rise flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-[13px] ${data.mode === 'agent' ? 'border-sand bg-paper text-ink' : 'border-sand bg-linen text-walnut'}`} data-testid="ai-mode">
+            {data.mode === 'agent' ? <Bot size={16} className="text-clay" /> : <Cpu size={16} className="text-walnut" />}
+            <b className={data.mode === 'agent' ? 'text-ink' : ''}>{data.mode === 'agent' ? 'Nemotron agent' : 'Pipeline mode'}</b>
             {data.mode === 'agent' && <span>· {data.agent.rounds} rounds · {data.agent.tool_calls} tool calls{data.elapsed_ms ? ` · ${(data.elapsed_ms / 1000).toFixed(1)} s` : ''}</span>}
             {data.vision_mode === 'single-image' && <span title="This model accepts one image per request, so each comparison runs as two vision calls.">· 2-step vision</span>}
             {data.mode !== 'agent' && data.agent.fallback_reason && <span title={data.agent.fallback_reason}>· fallback: {String(data.agent.fallback_reason).slice(0, 80)}</span>}
@@ -217,7 +217,7 @@ export default function AiReviewPanel({ unit, rows, onApplied }) {
           {data.memo ? (
             <section className="panel animate-rise p-4">
               <h3 className="mb-2 font-semibold">Summary for housing</h3>
-              <ul className="space-y-1.5 text-sm">{data.memo.admin_summary.map((b, i) => <li key={i} className="flex gap-2.5"><span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-lilac shadow-[0_0_6px_rgb(201_166_255/0.8)]" /><span>{b}</span></li>)}</ul>
+              <ul className="space-y-1.5 text-sm">{data.memo.admin_summary.map((b, i) => <li key={i} className="flex gap-2.5"><span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-lilac" /><span>{b}</span></li>)}</ul>
               {data.memo.student_note && (
                 <div className="well mt-3 p-3 text-sm">
                   <p className="mb-1 flex items-center justify-between font-semibold">Note to the student <CopyButton text={data.memo.student_note} /></p>
@@ -231,7 +231,7 @@ export default function AiReviewPanel({ unit, rows, onApplied }) {
 
           {data.agent.trace.length > 0 && (
             <section className="term overflow-hidden" data-testid="ai-timeline">
-              <h3 className="flex items-center justify-between border-b border-cyan-500/20 bg-cyan-400/[0.04] px-4 py-2 font-sans text-[13px] font-semibold text-cyan-50">
+              <h3 className="flex items-center justify-between border-b border-cyan-500/20 bg-cyan-400/[0.04] px-4 py-2 font-sans text-[13px] font-semibold text-ink">
                 Agent timeline <span className="fact font-normal">{data.agent.tool_calls} calls · bars show how long each took</span>
               </h3>
               <ol className="space-y-3.5 overflow-x-auto p-4">
@@ -239,16 +239,16 @@ export default function AiReviewPanel({ unit, rows, onApplied }) {
                   const steps = data.agent.trace.filter((s) => s.round === round);
                   return (
                     <li key={round}>
-                      <p className="font-sans text-[12.5px] font-semibold text-lilac">{round === 0 ? 'Checked by code (coverage)' : `Round ${round}${steps.length > 1 ? ` · ${steps.length} tools in parallel` : ''}`}</p>
+                      <p className="font-sans text-[12.5px] font-semibold text-walnut">{round === 0 ? 'Checked by code (coverage)' : `Round ${round}${steps.length > 1 ? ` · ${steps.length} tools in parallel` : ''}`}</p>
                       <ul className="mt-1">
                         {steps.map((s, i) => {
                           const Icon = (TOOL_META[s.tool] || TOOL_META.list_items).icon;
                           const arg = argOf(s);
                           return (
-                            <li key={i} className={`animate-line grid grid-cols-[auto_minmax(0,1fr)_90px_52px_auto] items-center gap-2.5 whitespace-nowrap rounded-md px-1.5 py-1 transition-colors hover:bg-cyan-400/[0.06] ${s.ok ? 'text-[#d6d1ea]' : 'text-blush'}`} style={{ animationDelay: `${(round * 4 + i) * 60}ms` }}>
-                              <Icon size={13} className="text-cyan-300/70" aria-hidden />
-                              <span className="min-w-0 truncate" title={s.summary}><code className="font-semibold text-neon">{s.tool}</code><span className="text-cyan-100/70">({arg})</span> <span className="text-muted-foreground">{s.summary}</span></span>
-                              <span aria-hidden className="h-1 overflow-hidden rounded-full bg-white/[0.07]"><span className={`block h-full origin-left rounded-full ${s.ok ? 'bg-neon/80' : 'bg-alert'}`} style={{ width: `${Math.max(4, ((s.ms || 0) / slowest) * 100)}%`, animation: 'fill-x 0.7s var(--ease-expo) both', animationDelay: `${(round * 4 + i) * 60}ms` }} /></span>
+                            <li key={i} className={`animate-line grid grid-cols-[auto_minmax(0,1fr)_90px_52px_auto] items-center gap-2.5 whitespace-nowrap rounded-md px-1.5 py-1 transition-colors hover:bg-cyan-400/[0.06] ${s.ok ? 'text-[#3d3d3d]' : 'text-blush'}`} style={{ animationDelay: `${(round * 4 + i) * 60}ms` }}>
+                              <Icon size={13} className="text-muted-foreground" aria-hidden />
+                              <span className="min-w-0 truncate" title={s.summary}><code className="font-semibold text-neon">{s.tool}</code><span className="text-muted-foreground">({arg})</span> <span className="text-muted-foreground">{s.summary}</span></span>
+                              <span aria-hidden className="h-1 overflow-hidden rounded-full bg-ink/[0.07]"><span className={`block h-full origin-left rounded-full ${s.ok ? 'bg-neon/80' : 'bg-alert'}`} style={{ width: `${Math.max(4, ((s.ms || 0) / slowest) * 100)}%`, animation: 'fill-x 0.7s var(--ease-expo) both', animationDelay: `${(round * 4 + i) * 60}ms` }} /></span>
                               <span className="text-right tabular-nums text-muted-foreground">{fmtMs(s.ms)}</span>
                               {s.ok ? <Check size={13} className="text-matrix" aria-label="ok" /> : <X size={13} className="text-alert" aria-label="failed" />}
                             </li>

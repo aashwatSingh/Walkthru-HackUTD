@@ -34,7 +34,7 @@ export default function DisputeDialog({ item, onClose, onSubmitted }) {
         <div className="min-w-0 text-sm">
           <p className="font-semibold">Your move-in photo</p>
           <p className="fact">{fmtUtc(item.before_captured_at)}</p>
-          <p className="mt-1.5"><span className="chip border-violet/50 bg-violet/15 text-lilac"><Lock size={11} aria-hidden /> Attached, locked</span></p>
+          <p className="mt-1.5"><span className="chip border-sage/25 bg-sage-soft text-sage"><Lock size={11} aria-hidden /> Attached, locked</span></p>
           {item.before_notes && <p className="mt-1.5 text-soft">“{item.before_notes}”</p>}
         </div>
       </div>
@@ -43,8 +43,8 @@ export default function DisputeDialog({ item, onClose, onSubmitted }) {
         className="field mt-1.5" />
       {/* the bar fills, then turns green, as the reason reaches the minimum length */}
       <div className="mt-2 flex items-center gap-3">
-        <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
-          <span className={`block h-full origin-left rounded-full transition-[transform,background-color] duration-200 ${ok ? 'bg-matrix shadow-[0_0_8px_#00ff9d]' : 'bg-warn'}`} style={{ transform: `scaleX(${Math.min(1, length / MIN)})` }} />
+        <span className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10" aria-hidden>
+          <span className={`block h-full origin-left rounded-full transition-[transform,background-color] duration-200 ${ok ? 'bg-matrix' : 'bg-warn'}`} style={{ transform: `scaleX(${Math.min(1, length / MIN)})` }} />
         </span>
         <span className={`fact ${ok ? 'text-matrix' : ''}`}>{ok ? 'Ready to send' : `At least ${MIN} characters (${length}/${MIN})`}</span>
       </div>

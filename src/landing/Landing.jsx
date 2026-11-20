@@ -2,16 +2,18 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  ArrowRight, Bot, Camera, Check, ChevronDown, Fingerprint, Loader2, Lock, Menu, Pencil, QrCode, RotateCcw, Scale,
-  ShieldAlert, ShieldCheck, Sparkles, X,
+  ArrowRight, Camera, Check, ChevronDown, Fingerprint, Lock, Menu, Pencil, QrCode, RotateCcw, Scale,
+  ShieldAlert, ShieldCheck, Sparkles, UserCheck, X,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider.jsx';
-import { Logo, Reveal, useInView } from '../components/brand.jsx';
+import { EvidenceMarker, Logo, Reveal } from '../components/brand.jsx';
+import HashStrip, { sha256Of } from '../components/HashStrip.jsx';
 import Wipe from '../components/Wipe.jsx';
 import { homeFor } from '../lib/rules.js';
 
-// Marketing front door. Every claim here is true of this app, and every demo on it is the real mechanism in
-// miniature: the wipe is the admin comparator, the fingerprints are computed in your browser from the real file.
+// Marketing front door, in the warm "home ledger" style. Every claim here is true of this app, and every demo
+// is the real mechanism in miniature: the wipe is the admin comparator, the fingerprints are real SHA-256
+// values computed in your browser from the real photo.
 
 const NAV = [
   { id: 'how-it-works', label: 'How it works' },
@@ -19,6 +21,7 @@ const NAV = [
   { id: 'nemotron', label: 'Nemotron' },
   { id: 'faq', label: 'FAQ' },
 ];
+const NAV_IDS = NAV.map((n) => n.id);
 
 const FAQS = [
   { q: 'Can a student upload an old photo from their camera roll?', a: 'No. There is no file picker: photos come from the live camera inside the page, each one is stamped with the room, the item and the time, and the database records when it arrived.' },
@@ -28,20 +31,24 @@ const FAQS = [
   { q: 'Is the report legally binding?', a: 'WalkThru does not replace a lease or the school’s room condition form. It gives both sides an organized, timestamped record to attach to those forms and to any appeal.' },
 ];
 
-// Which section is on screen, and how far down the page we are (for the header).
-function useScrollState(ids) {
-  const [state, setState] = useState({ active: '', progress: 0 });
+// The three spots on the move-out photo where the blinds are damaged (percent of the 16:10 frame).
+const MARKERS = [{ n: 1, x: 31, y: 26 }, { n: 2, x: 56, y: 37 }, { n: 3, x: 70, y: 62 }];
+
+const origin = () => (typeof window === 'undefined' ? '' : window.location.origin);
+
+// Which section is on screen, for the header.
+function useActiveSection(ids) {
+  const [active, setActive] = useState('');
   useEffect(() => {
     let frame = 0;
     const read = () => {
       frame = 0;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      let active = '';
+      let next = '';
       for (const id of ids) {
         const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= window.innerHeight * 0.35) active = id;
+        if (el && el.getBoundingClientRect().top <= window.innerHeight * 0.35) next = id;
       }
-      setState({ active, progress: max > 0 ? Math.min(1, window.scrollY / max) : 0 });
+      setActive(next);
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(read); };
     read();
@@ -49,103 +56,131 @@ function useScrollState(ids) {
     window.addEventListener('resize', onScroll);
     return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); cancelAnimationFrame(frame); };
   }, [ids]);
-  return state;
+  return active;
 }
 
-const NAV_IDS = NAV.map((n) => n.id);
+// Real SHA-256 of a served file ('' while computing or where the browser can't hash).
+function useSha(url) {
+  const [sha, setSha] = useState('');
+  useEffect(() => {
+    let live = true;
+    sha256Of(url).then((v) => live && setSha(v)).catch(() => {});
+    return () => { live = false; };
+  }, [url]);
+  return sha;
+}
 
 function SiteHeader() {
   const { profile, mfaVerified } = useAuth();
   const [open, setOpen] = useState(false);
-  const { active, progress } = useScrollState(NAV_IDS);
+  const active = useActiveSection(NAV_IDS);
   const signedIn = profile && mfaVerified;
-  const cta = signedIn
-    ? <Link to={homeFor(profile)} className="btn btn-primary">Open the app <ArrowRight className="size-4" /></Link>
-    : <Link to="/login" className="btn btn-primary">Try the demo</Link>;
+  const home = signedIn ? homeFor(profile) : '/login';
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-void/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-sand bg-alabaster/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
         <Logo />
-        <nav className="hidden items-center gap-1 whitespace-nowrap text-[13.5px] font-medium lg:flex" aria-label="Sections">
+        <nav className="hidden items-center gap-1 whitespace-nowrap text-[14px] font-medium lg:flex" aria-label="Sections">
           {NAV.map((l) => (
             <a key={l.id} href={`#${l.id}`} aria-current={active === l.id ? 'true' : undefined}
-              className={`rounded-md px-3 py-1.5 transition-[background-color,color] duration-150 ${active === l.id ? 'bg-cyan-400/[0.12] text-neon' : 'text-muted-foreground hover:bg-white/[0.05] hover:text-foreground'}`}>{l.label}</a>
+              className={`rounded-lg px-3 py-2 transition-colors duration-150 ${active === l.id ? 'bg-clay-soft text-clay-hover' : 'text-walnut hover:bg-linen hover:text-ink'}`}>{l.label}</a>
           ))}
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
           {!signedIn && <Link to="/login" className="btn btn-ghost">Sign in</Link>}
-          {cta}
+          <Link to={home} className="btn btn-primary">{signedIn ? <>Open the app <ArrowRight className="size-4" /></> : 'Try the demo'}</Link>
         </div>
-        <button className="btn btn-ghost btn-icon size-10 lg:hidden" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button className="btn btn-ghost btn-icon lg:hidden" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen((o) => !o)}>
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </div>
       {open && (
-        <nav className="animate-fade border-t border-line lg:hidden" aria-label="Sections">
+        <nav id="site-menu" className="animate-fade border-t border-sand bg-alabaster lg:hidden" aria-label="Sections">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 px-5 py-4">
             {NAV.map((l) => (
-              <a key={l.id} href={`#${l.id}`} onClick={() => setOpen(false)} className="rounded-md px-3 py-3 text-lg font-semibold transition-colors hover:bg-cyan-400/10 hover:text-neon">{l.label}</a>
+              <a key={l.id} href={`#${l.id}`} onClick={() => setOpen(false)} className="rounded-lg px-3 py-3 text-lg font-semibold text-ink transition-colors hover:bg-linen">{l.label}</a>
             ))}
-            <Link to={signedIn ? homeFor(profile) : '/login'} className="btn btn-primary btn-lg mt-3">{signedIn ? 'Open the app' : 'Try the demo'}</Link>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {!signedIn && <Link to="/login" className="btn btn-outline btn-lg">Sign in</Link>}
+              <Link to={home} className={`btn btn-primary btn-lg ${signedIn ? 'col-span-2' : ''}`}>{signedIn ? 'Open the app' : 'Try the demo'}</Link>
+            </div>
           </div>
         </nav>
       )}
-      {/* how far down the page you are */}
-      <span aria-hidden className="absolute bottom-[-1px] left-0 h-px w-full origin-left bg-neon shadow-[0_0_8px_#00f0ff]" style={{ transform: `scaleX(${progress})` }} />
     </header>
   );
 }
 
-// The hero artifact: one locked exhibit from a real move-out. Drag the divider, exactly as housing does.
-function CaseFile() {
+// The hero exhibit: one page from a room's dossier. Drag the divider, exactly as housing does.
+function Dossier() {
   const [touched, setTouched] = useState(false);
+  const inSha = useSha('/landing/move-in.jpg');
+  const outSha = useSha('/landing/move-out.jpg');
   return (
-    <div data-lit className="panel relative mx-auto w-full max-w-lg overflow-hidden shadow-[0_30px_80px_-30px_rgb(0_240_255/0.35)] lg:mr-0">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-        <p className="min-w-0 truncate text-sm font-semibold"><span className="font-mono text-[12px] text-neon">FH-304B</span> <span className="text-muted-foreground">·</span> Window blinds</p>
-        <span className="chip border-matrix/40 bg-matrix/10 text-matrix"><Lock className="size-3" aria-hidden /> Locked</span>
-      </div>
-      <div className="relative p-3 pb-0">
+    <article className="mx-auto w-full max-w-xl rounded-2xl border border-sand bg-paper p-3 shadow-lift sm:p-4 lg:mr-0">
+      <header className="flex items-center justify-between gap-3 px-1 pb-3">
+        <div className="min-w-0">
+          <p className="kicker">Room dossier · Founders Hall</p>
+          <p className="truncate font-heading text-lg font-semibold">Room 304-B · Window blinds</p>
+        </div>
+        <span className="seal shrink-0"><Lock className="size-3" aria-hidden /> Locked</span>
+      </header>
+      <div className="relative">
         <Wipe beforeUrl="/landing/move-in.jpg" afterUrl="/landing/move-out.jpg" beforeAlt="Move-in photo: window blinds, intact" afterAlt="Move-out photo: window blinds, slats broken"
-          beforeLabel="Move-in · Aug 18" afterLabel="Move-out · Nov 7" label="Compare the move-in and move-out photo" initial={46} onMove={() => setTouched(true)} />
-        {!touched && <p className="pointer-events-none absolute inset-x-0 bottom-3 z-[7] text-center"><span className="rounded-md bg-black/75 px-2.5 py-1 text-[12px] font-medium text-cyan-50">Drag to compare</span></p>}
+          beforeLabel="Move-in · Aug 18" afterLabel="Move-out · Nov 7" label="Compare the move-in and move-out photo" initial={46}
+          aspect="aspect-[16/10]" markers={MARKERS} autoplay onMove={() => setTouched(true)} />
+        {!touched && <p className="pointer-events-none absolute inset-x-0 bottom-3 z-[7] text-center"><span className="rounded-full bg-paper/95 px-3 py-1 text-[12px] font-semibold text-ink shadow-[0_1px_3px_rgba(31,28,24,0.18)]">Drag to compare</span></p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
-        <span className="seal"><ShieldCheck className="size-3" aria-hidden /> sha256 · 3f9a1c07</span>
-        <span className="seal"><ShieldCheck className="size-3" aria-hidden /> sha256 · b81e44d2</span>
-        <span className="fact ml-auto">server clock, both photos</span>
-      </div>
-      <div className="m-4 rounded-lg border border-violet/35 bg-violet/[0.09] p-3.5">
-        <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-[#ecdfff]"><Sparkles className="size-4 text-lilac" aria-hidden /> Nemotron
-          <span className="chip ml-auto border-alert/50 bg-alert/10 text-blush"><span className="chip-dot" aria-hidden />New damage · billable</span>
+      <dl className="grid grid-cols-2 gap-3 px-1 pt-3 text-[12px]">
+        {[['Move-in', inSha], ['Move-out', outSha]].map(([k, v]) => (
+          <div key={k} className="min-w-0">
+            <dt className="text-stone">{k} fingerprint</dt>
+            <dd className="mt-1 truncate font-mono text-[11.5px] text-walnut" title={v || undefined}>{v ? `sha256 · ${v.slice(0, 12)}…` : 'computing…'}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-3 rounded-xl border-[1.5px] border-dashed border-walnut/35 bg-alabaster p-3.5">
+        <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-ink"><Sparkles className="size-4 text-clay" aria-hidden /> Nemotron proposes
+          <span className="chip ml-auto border-brick/25 bg-brick-soft text-brick-hover">New damage · billable</span>
         </p>
-        <p className="mt-2 text-[14px] leading-relaxed text-soft">Every slat is intact in the move-in photo. Two are snapped at move-out. The fee schedule prices it at <b className="font-mono text-foreground">$45.00</b>; housing approves.</p>
+        <ol className="mt-2 space-y-1 text-[13.5px] leading-relaxed text-walnut">
+          {['Top slats bent at the cord', 'Two slats snapped mid-span', 'Lower slat cracked near the wand'].map((t, i) => (
+            <li key={t} className="flex items-start gap-2"><EvidenceMarker n={i + 1} className="mt-0.5 text-[11px]" /> {t}</li>
+          ))}
+        </ol>
+        <p className="mt-2 text-[13px] text-stone">Priced at <b className="font-mono text-ink">$45.00</b> by the fee schedule. Housing makes the decision.</p>
       </div>
-    </div>
+    </article>
   );
 }
 
 // ───────── How it works: three stages you can operate ─────────
-const DEMO_URL = `${typeof window === 'undefined' ? '' : window.location.origin}/inspect/FH-210A`;
-
 function StageScan() {
+  const url = `${origin()}/inspect/FH-210A`;
   return (
     <div className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
-      <div className="relative mx-auto w-48 -rotate-2 rounded-lg bg-white p-4 text-center text-black shadow-[0_18px_40px_-12px_rgb(0_0_0/0.8)]">
-        <p className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-black/60">University Housing</p>
-        <p className="text-[15px] font-bold">Door Check-In</p>
+      <div className="mx-auto w-48 -rotate-[1.5deg] rounded-xl border border-sand bg-white p-4 text-center shadow-lift">
+        <p className="text-[9.5px] font-semibold uppercase tracking-[0.16em] text-stone">University Housing</p>
+        <p className="font-heading text-[16px] font-semibold">Door Check-In</p>
         <div className="relative mx-auto my-2 w-fit overflow-hidden">
-          <QRCodeSVG value={DEMO_URL} size={132} level="M" marginSize={1} title="QR code for room FH-210A" />
-          <span aria-hidden className="animate-scan absolute inset-x-0 top-0 h-3 bg-gradient-to-b from-transparent via-cyan-400/70 to-transparent" />
+          <QRCodeSVG value={url} size={132} level="M" marginSize={1} fgColor="#1F1C18" title="QR code for room FH-210A" />
         </div>
-        <p className="font-mono text-[10px] text-black/70">Founders Hall · 210-A</p>
+        <p className="font-mono text-[10px] text-walnut">Founders Hall · 210-A</p>
       </div>
-      <div className="mx-auto w-full max-w-64 rounded-2xl border border-line bg-void p-3">
-        <p className="fact truncate rounded-md bg-white/[0.05] px-2 py-1 text-center">/inspect/<span className="text-neon">FH-210A</span></p>
-        <p className="mt-3 text-[15px] font-bold">Room 210-A</p>
-        <ul className="mt-2 space-y-1.5 text-[13px] text-soft">
+      <div className="mx-auto w-full max-w-64 rounded-2xl border border-sand bg-paper p-3 shadow-warm">
+        <p className="truncate rounded-lg bg-linen px-2 py-1 text-center font-mono text-[11px] text-walnut">/inspect/<span className="text-clay-hover">FH-210A</span></p>
+        <p className="mt-3 font-heading text-[16px] font-semibold">Room 210-A</p>
+        <ul className="mt-2 space-y-1.5 text-[13px] text-walnut">
           {['Main door & lock', 'Study desk', 'Window blinds', 'Sink & mirror'].map((n) => (
-            <li key={n} className="flex items-center gap-2"><span className="size-3.5 rounded-full border border-line" aria-hidden />{n}</li>
+            <li key={n} className="flex items-center gap-2"><span className="size-3.5 rounded-full border border-sand-strong" aria-hidden />{n}</li>
           ))}
         </ul>
         <Link to="/login?next=/inspect/FH-210A" className="btn btn-primary btn-sm mt-3 w-full">Open this checklist <ArrowRight className="size-3.5" /></Link>
@@ -161,39 +196,38 @@ function StageShoot() {
   const shoot = () => { setFlash((f) => f + 1); setState('held'); };
   return (
     <div className="mx-auto w-full max-w-md">
-      <div key={denied} className={`viewfinder scanlines relative overflow-hidden rounded-lg border bg-black ${state === 'locked' ? 'border-matrix/50' : 'border-cyan-400/30'} ${denied ? 'animate-shake' : ''}`}>
-        <img src="/landing/move-in.jpg" alt="Window blinds seen through the camera" className={`aspect-[16/10] w-full object-cover transition-[filter] duration-500 ${state === 'live' ? 'saturate-[0.85]' : ''}`} />
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[4] flex items-center justify-between bg-gradient-to-b from-black/85 to-transparent px-3 pb-6 pt-2 font-mono text-[10px] tracking-[0.05em] text-cyan-100/90">
-          <span>FH-210A · WINDOW BLINDS</span>
-          {state === 'live' && <span className="flex items-center gap-1.5"><span className="live-dot bg-alert" aria-hidden /> LIVE</span>}
-          {state === 'held' && <span className="flex items-center gap-1.5 text-neon"><span className="live-dot bg-neon" aria-hidden /> CAPTURED</span>}
-          {state === 'locked' && <span className="flex items-center gap-1.5 text-matrix"><Lock className="size-3" aria-hidden /> LOCKED</span>}
-        </div>
+      <div key={denied} className={`relative overflow-hidden rounded-xl border bg-ink ${state === 'locked' ? 'border-sage/50' : 'border-sand'} ${denied ? 'animate-shake' : ''}`}>
+        <img src="/landing/move-in.jpg" alt="Window blinds seen through the camera" className="aspect-[16/10] w-full object-cover" />
+        <span className="pointer-events-none absolute left-3 top-3 z-[4] flex items-center gap-1.5 rounded-full bg-paper/95 px-2.5 py-0.5 text-[11px] font-semibold text-ink shadow-[0_1px_3px_rgba(31,28,24,0.18)]">
+          {state === 'live' && <><span className="size-1.5 rounded-full bg-brick" aria-hidden /> Live camera</>}
+          {state === 'held' && <><Camera className="size-3 text-clay" aria-hidden /> Captured</>}
+          {state === 'locked' && <><Lock className="size-3 text-sage" aria-hidden /> Locked</>}
+        </span>
         {flash > 0 && <span key={flash} aria-hidden className="animate-shutter pointer-events-none absolute inset-0 z-[5] bg-white opacity-0" />}
         {state === 'live' && (
-          <button type="button" onClick={shoot} aria-label="Take the photo" className="group absolute bottom-3 left-1/2 z-[6] flex size-14 -translate-x-1/2 items-center justify-center rounded-full border-2 border-cyan-300 shadow-[0_0_20px_rgb(0_240_255/0.5)] transition-transform active:scale-90">
-            <span className="size-10 rounded-full bg-neon transition-colors group-hover:bg-white" />
+          <button type="button" onClick={shoot} aria-label="Take the photo" className="group absolute bottom-3 left-1/2 z-[6] flex size-14 -translate-x-1/2 items-center justify-center rounded-full border-[3px] border-white bg-white/20 shadow-[0_2px_10px_rgba(31,28,24,0.3)] transition-transform active:scale-90">
+            <span className="size-10 rounded-full bg-white transition-colors group-hover:bg-clay-soft" />
           </button>
         )}
       </div>
       <div className="mt-3 min-h-[5.5rem]" aria-live="polite">
-        {state === 'live' && <p className="text-sm text-soft">Press the shutter. There is no upload button: the photo can only come from the live camera.</p>}
+        {state === 'live' && <p className="text-sm text-walnut">Press the shutter. There is no upload button: the photo can only come from the live camera.</p>}
         {state === 'held' && (
           <div className="animate-rise flex flex-wrap items-center gap-2">
             <span className="seal"><Fingerprint className="size-3" aria-hidden /> sha256 · 3f9a1c07</span>
-            <span className="fact">stamped by the server clock</span>
+            <span className="text-[12.5px] text-stone">stamped by the server clock</span>
             <button type="button" onClick={() => setState('locked')} className="btn btn-primary btn-sm ml-auto"><Lock className="size-3.5" /> Lock &amp; submit</button>
           </div>
         )}
         {state === 'locked' && (
           <div className="animate-rise space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => setDenied((d) => d + 1)} className="btn btn-danger btn-sm"><Pencil className="size-3.5" /> Try to edit it</button>
-              <button type="button" onClick={() => { setState('live'); setDenied(0); }} className="btn btn-ghost btn-sm text-muted-foreground"><RotateCcw className="size-3.5" /> Start over</button>
+              <button type="button" onClick={() => setDenied((d) => d + 1)} className="btn btn-outline btn-sm"><Pencil className="size-3.5" /> Try to edit it</button>
+              <button type="button" onClick={() => { setState('live'); setDenied(0); }} className="btn btn-ghost btn-sm"><RotateCcw className="size-3.5" /> Start over</button>
             </div>
             {denied > 0
-              ? <p key={denied} className="animate-rise rounded-md border border-alert/50 bg-alert/10 px-3 py-2 text-sm text-[#ffd0dd]"><b>Rejected by the database.</b> Locked evidence cannot be edited, by the student or by housing.</p>
-              : <p className="text-sm text-soft">Locked. From here on, nobody can change the photo, the note or the time.</p>}
+              ? <p key={denied} className="animate-rise rounded-lg border border-brick/25 bg-brick-soft px-3 py-2 text-sm text-brick-hover"><b>Rejected by the database.</b> Locked evidence cannot be edited, by the student or by housing.</p>
+              : <p className="text-sm text-walnut">Locked. From here on, nobody can change the photo, the note or the time.</p>}
           </div>
         )}
       </div>
@@ -204,34 +238,30 @@ function StageShoot() {
 function StageReview() {
   const [decision, setDecision] = useState(null); // null | 'billable' | 'waived'
   return (
-    <div className="mx-auto w-full max-w-md rounded-lg border border-violet/35 bg-violet/[0.08] p-4">
-      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#ecdfff]"><Sparkles className="size-4 text-lilac" aria-hidden /> Nemotron suggests
-        <span className="chip ml-auto border-alert/50 bg-alert/10 text-blush"><span className="chip-dot" aria-hidden />New damage · billable</span>
-      </p>
-      <div className="mt-3 flex items-center gap-2.5">
-        <span className="flex gap-[3px]" aria-hidden>
-          {Array.from({ length: 10 }, (_, i) => <span key={i} className={`h-2.5 w-2 rounded-[2px] ${i < 9 ? 'bg-neon shadow-[0_0_6px_rgb(0_240_255/0.5)]' : 'bg-violet/20'}`} style={i < 9 ? { opacity: 1 - i * 0.06 } : undefined} />)}
-        </span>
-        <span className="fact text-soft">92% confident</span>
+    <div className="mx-auto w-full max-w-md space-y-3">
+      <div className="rounded-xl border-[1.5px] border-dashed border-walnut/35 bg-paper p-4">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-clay" aria-hidden /> Nemotron proposes
+          <span className="chip ml-auto border-brick/25 bg-brick-soft text-brick-hover">New damage · billable</span>
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-walnut">Two bottom slats are snapped. They are intact in the move-in photo. 92% confident.</p>
+        <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg bg-alabaster p-3 text-[12.5px]">
+          <dt className="text-stone">Fee schedule, window blinds</dt><dd className="text-right font-mono">$45.00</dd>
+          <dt className="text-stone">Severity, moderate</dt><dd className="text-right font-mono">× 1.0</dd>
+          <dt className="border-t border-sand pt-1 font-semibold text-ink">Computed by code, not the model</dt><dd className="border-t border-sand pt-1 text-right font-mono font-semibold text-brick-hover">$45.00</dd>
+        </dl>
       </div>
-      <p className="mt-3 text-sm leading-relaxed text-soft">Two bottom slats are snapped. They are intact in the move-in photo.</p>
-      <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-md border border-line bg-void/60 p-3 font-mono text-[12px]">
-        <dt className="text-muted-foreground">Fee schedule, window blinds</dt><dd className="text-right">$45.00</dd>
-        <dt className="text-muted-foreground">Severity, moderate</dt><dd className="text-right">× 1.0</dd>
-        <dt className="border-t border-line pt-1 font-sans text-[12.5px] font-semibold text-foreground">Computed by code, not the model</dt><dd className="border-t border-line pt-1 text-right font-semibold text-blush">$45.00</dd>
-      </dl>
-      <div className="mt-3 min-h-10" aria-live="polite">
+      <div className="rounded-xl border border-sand bg-paper p-4 shadow-warm" aria-live="polite">
+        <p className="flex items-center gap-2 text-sm font-semibold"><UserCheck className="size-4 text-sage" aria-hidden /> Housing decides</p>
         {decision === null ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => setDecision('billable')} className="btn btn-tone-rose btn-sm">Approve $45.00</button>
             <button type="button" onClick={() => setDecision('waived')} className="btn btn-tone-cyan btn-sm">Waive it</button>
-            <span className="fact self-center">a person decides</span>
           </div>
         ) : (
-          <p className="animate-rise flex flex-wrap items-center gap-2 text-sm">
-            <Check className={`size-4 ${decision === 'billable' ? 'text-blush' : 'text-neon'}`} aria-hidden />
+          <p className="animate-rise mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <Check className={`size-4 ${decision === 'billable' ? 'text-brick' : 'text-sage'}`} aria-hidden />
             <b>{decision === 'billable' ? 'Approved by housing: $45.00 billable.' : 'Waived by housing: no charge.'}</b>
-            <button type="button" onClick={() => setDecision(null)} className="btn btn-ghost btn-sm ml-auto text-muted-foreground"><RotateCcw className="size-3.5" /> Undo</button>
+            <button type="button" onClick={() => setDecision(null)} className="btn btn-ghost btn-sm ml-auto"><RotateCcw className="size-3.5" /> Undo</button>
           </p>
         )}
       </div>
@@ -242,43 +272,33 @@ function StageReview() {
 const STEPS = [
   { icon: QrCode, title: 'Scan the door', body: 'Housing tapes a QR code to every door. Scanning it opens that room’s checklist on the student’s phone, no app to install.', Stage: StageScan },
   { icon: Camera, title: 'Photograph and lock', body: 'A guided live camera walks through each item. Lock & Submit stamps everything with server time, and from then on nobody can change it.', Stage: StageShoot },
-  { icon: Bot, title: 'Nemotron reviews', body: 'At move-out an NVIDIA Nemotron agent compares every photo pair and suggests a status. A fee schedule sets the money; housing approves.', Stage: StageReview },
+  { icon: Scale, title: 'Review, then decide', body: 'At move-out an NVIDIA Nemotron agent compares every photo pair and proposes a status. A fee schedule sets the money; housing decides.', Stage: StageReview },
 ];
-const AUTO_MS = 7000;
 
 function HowItWorks() {
   const [step, setStep] = useState(0);
-  const [auto, setAuto] = useState(true);
-  const [ref, seen] = useInView(0.3);
-  useEffect(() => {
-    if (!auto || !seen) return undefined;
-    const id = setTimeout(() => setStep((s) => (s + 1) % STEPS.length), AUTO_MS);
-    return () => clearTimeout(id);
-  }, [auto, seen, step]);
   const { Stage } = STEPS[step];
   return (
-    <div ref={ref} className="mt-12 grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10">
+    <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-10">
       <ol className="space-y-2" role="tablist" aria-label="How it works">
         {STEPS.map((s, i) => {
           const on = i === step;
           return (
             <li key={s.title}>
-              <button type="button" role="tab" aria-selected={on} data-lit onClick={() => { setAuto(false); setStep(i); }}
-                className={`relative block w-full overflow-hidden rounded-xl border p-5 text-left transition-[background-color,border-color] duration-200 ${on ? 'border-cyan-400/50 bg-cyan-400/[0.07]' : 'border-line bg-void/40 hover:border-cyan-400/30'}`}>
+              <button type="button" role="tab" aria-selected={on} aria-controls="how-panel" onClick={() => setStep(i)}
+                className={`block w-full rounded-2xl border p-5 text-left transition-colors duration-200 ${on ? 'border-sand bg-paper shadow-warm' : 'border-transparent hover:bg-linen'}`}>
                 <span className="flex items-center gap-3">
-                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg border font-mono text-sm font-semibold transition-colors duration-200 ${on ? 'border-cyan-400/60 bg-cyan-400/15 text-neon' : 'border-line text-muted-foreground'}`}>{i + 1}</span>
-                  <span className="text-xl font-bold">{s.title}</span>
-                  <s.icon className={`ml-auto size-5 shrink-0 transition-colors ${on ? 'text-neon' : 'text-muted-foreground'}`} aria-hidden />
+                  <span className={`flex size-9 shrink-0 items-center justify-center rounded-full font-heading text-[15px] font-semibold transition-colors ${on ? 'bg-clay text-white' : 'bg-linen text-walnut'}`}>{i + 1}</span>
+                  <span className="font-heading text-xl font-semibold">{s.title}</span>
+                  <s.icon className={`ml-auto size-5 shrink-0 ${on ? 'text-clay' : 'text-stone'}`} aria-hidden />
                 </span>
-                <span className={`mt-2 block leading-relaxed ${on ? 'text-soft' : 'text-muted-foreground'}`}>{s.body}</span>
-                {on && auto && seen && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-neon" style={{ animation: `fill-x ${AUTO_MS}ms linear both` }} />}
+                <span className="mt-2 block pl-12 leading-relaxed text-walnut">{s.body}</span>
               </button>
             </li>
           );
         })}
       </ol>
-      <div role="tabpanel" aria-label={STEPS[step].title} onPointerDown={() => setAuto(false)} onKeyDown={() => setAuto(false)}
-        className="panel flex min-h-[26rem] items-center p-5 sm:p-8">
+      <div id="how-panel" role="tabpanel" aria-label={STEPS[step].title} className="flex min-h-[26rem] items-center rounded-2xl border border-sand bg-linen p-5 sm:p-8">
         <div key={step} className="animate-rise w-full"><Stage /></div>
       </div>
     </div>
@@ -289,14 +309,14 @@ function HowItWorks() {
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 function HashLine({ value, against }) {
-  if (!value) return <span className="text-muted-foreground">computing…</span>;
+  if (!value) return <span className="text-stone">computing…</span>;
   return (
     <span className="break-all">
       {value.match(/.{8}/g).map((group, g) => (
         <span key={g} className="mr-1.5 inline-block">
           {[...group].map((c, i) => {
             const changed = against && against[g * 8 + i] !== c;
-            return <span key={i} className={changed ? 'text-blush' : ''}>{c}</span>;
+            return <span key={i} className={changed ? 'font-semibold text-brick' : ''}>{c}</span>;
           })}
         </span>
       ))}
@@ -337,28 +357,35 @@ function FingerprintLab() {
 
   const match = current && current === original;
   return (
-    <div data-lit={tampered ? 'rose' : undefined} className={`panel overflow-hidden transition-[border-color] duration-300 ${tampered ? 'border-alert/50' : ''}`}>
-      <div className="viewfinder scanlines relative border-b border-line bg-black">
-        <img src="/landing/move-out.jpg" alt="Move-out photo of window blinds with broken slats" className="aspect-[16/9] w-full object-cover" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[4] flex justify-between bg-gradient-to-b from-black/85 to-transparent px-3 pb-6 pt-2 font-mono text-[10px] tracking-[0.05em] text-cyan-100/90">
-          <span>FH-304B · WINDOW BLINDS · MOVE-OUT</span><span>{bytes ? `${(bytes.length / 1024).toFixed(0)} KB` : ''}</span>
+    <div className={`rounded-2xl border bg-paper p-3 shadow-warm transition-colors duration-300 sm:p-4 ${tampered ? 'border-brick/40' : 'border-sand'}`}>
+      <figure>
+        <div className="overflow-hidden rounded-xl bg-linen">
+          <img src="/landing/move-out.jpg" alt="Move-out photo of window blinds with broken slats" className="aspect-[16/9] w-full object-cover" />
         </div>
-        {tampered && <span aria-hidden className="absolute bottom-6 right-8 z-[5] size-2.5 rounded-full bg-alert shadow-[0_0_14px_4px_rgb(255_42_109/0.7)]" />}
-      </div>
-      <div className="space-y-3 p-4">
+        <figcaption className="flex justify-between gap-3 px-1 pt-2 font-mono text-[11px] text-stone">
+          <span>FH-304B · window blinds · move-out</span><span>{bytes ? `${(bytes.length / 1024).toFixed(0)} KB` : ''}</span>
+        </figcaption>
+      </figure>
+      <div className="mt-3 space-y-3 border-t border-sand px-1 pt-3">
         {failed ? (
-          <p className="text-sm text-muted-foreground">Fingerprints are computed with your browser’s cryptography, which needs an https:// page.</p>
+          <p className="text-sm text-walnut">Fingerprints are computed with your browser’s cryptography, which needs an https:// page.</p>
         ) : (
           <>
-            <dl className="space-y-2 font-mono text-[11.5px] leading-relaxed">
-              <div><dt className="kicker">Registered by the server at upload</dt><dd className="mt-0.5 text-cyan-100"><HashLine value={original} /></dd></div>
-              <div><dt className="kicker">The file right now</dt><dd className="mt-0.5 text-cyan-100" aria-live="polite"><HashLine value={current} against={original} /></dd></div>
+            <dl className="space-y-3 font-mono text-[11.5px] leading-relaxed text-walnut">
+              <div>
+                <dt className="kicker">Registered by the server at upload</dt>
+                <dd className="mt-1"><HashStrip hex={original} height={22} /><span className="mt-1 block"><HashLine value={original} /></span></dd>
+              </div>
+              <div>
+                <dt className="kicker">The file right now</dt>
+                <dd className="mt-1" aria-live="polite"><HashStrip hex={current} against={original} height={22} /><span className="mt-1 block"><HashLine value={current} against={original} /></span></dd>
+              </div>
             </dl>
-            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
+            <div className="flex flex-wrap items-center gap-3 border-t border-sand pt-3">
               {current && (match
-                ? <span key="ok" className="animate-tick chip border-cyan-400/50 bg-cyan-400/10 py-1 text-neon"><ShieldCheck className="size-3.5" aria-hidden /> Fingerprint matches upload</span>
-                : <span key="bad" className="animate-tick chip border-alert/60 bg-alert/15 py-1 text-blush"><ShieldAlert className="size-3.5" aria-hidden /> Mismatch: file changed since upload</span>)}
-              <button type="button" onClick={toggle} disabled={!bytes} className={`btn btn-sm ml-auto ${tampered ? 'btn-outline' : 'btn-danger'}`}>
+                ? <span key="ok" className="animate-tick seal py-1"><ShieldCheck className="size-3.5" aria-hidden /> Fingerprint matches upload</span>
+                : <span key="bad" className="animate-tick chip border-brick/25 bg-brick-soft py-1 text-brick-hover"><ShieldAlert className="size-3.5" aria-hidden /> Mismatch: file changed since upload</span>)}
+              <button type="button" onClick={toggle} disabled={!bytes} className={`btn btn-sm ml-auto ${tampered ? 'btn-outline' : 'btn-tone-rose'}`}>
                 {tampered ? <><RotateCcw className="size-3.5" /> Put it back</> : <><Pencil className="size-3.5" /> Change one bit of the file</>}
               </button>
             </div>
@@ -369,77 +396,55 @@ function FingerprintLab() {
   );
 }
 
-// ───────── The agent trace, played back ─────────
-const TRACE = [
-  ['Round 1', [['list_items', '', '4 items loaded', '180ms']]],
-  ['Round 2 · in parallel', [['compare_photos', 'door', 'no change', '3.1s'], ['compare_photos', 'desk', 'pre-existing', '3.4s'], ['compare_photos', 'blinds', 'new damage', '2.9s'], ['compare_photos', 'sink', 'disputed', '3.2s']]],
-  ['Round 3 · in parallel', [['get_dispute_evidence', 'sink', 'both timestamps', '40ms'], ['calculate_fee', 'blinds', '$45.00 from schedule', '12ms']]],
-  ['Round 4', [['submit_review', '', 'summary + dispute brief', '1.8s']]],
-];
-const TRACE_TOTAL = TRACE.reduce((n, [, calls]) => n + calls.length, 0);
-
-function AgentTrace() {
-  const [ref, seen] = useInView(0.35);
-  const [n, setN] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? TRACE_TOTAL + 1 : 0));
-  useEffect(() => {
-    if (!seen || n > TRACE_TOTAL) return undefined;
-    const id = setTimeout(() => setN((x) => x + 1), n === 0 ? 300 : 430);
-    return () => clearTimeout(id);
-  }, [seen, n]);
-  let index = 0;
+// ───────── The report: what a student or a parent actually receives ─────────
+function Statement() {
+  const rows = [
+    ['Main door & lock', 'No change', '—', 'text-walnut'],
+    ['Study desk', 'Pre-existing, waived', '$0.00', 'text-sage'],
+    ['Window blinds', 'New damage', '$45.00', 'text-brick-hover'],
+    ['Sink & mirror', 'Disputed, under review', '—', 'text-ochre-ink'],
+  ];
   return (
-    <div ref={ref} className="term overflow-hidden" aria-label="Example agent trace">
-      <div className="flex items-center justify-between gap-3 border-b border-cyan-500/20 bg-cyan-400/[0.04] px-4 py-2 text-[11.5px] text-cyan-100">
-        <span className="flex items-center gap-2">{n <= TRACE_TOTAL ? <Loader2 className="size-3.5 animate-spin text-neon" aria-hidden /> : <Check className="size-3.5 text-matrix" aria-hidden />} nemotron.trace · FH-304B</span>
-        <button type="button" onClick={() => setN(0)} className="flex items-center gap-1 rounded px-1.5 py-0.5 text-neon transition-colors hover:bg-cyan-400/10"><RotateCcw className="size-3" aria-hidden /> Replay</button>
-      </div>
-      <div className="min-h-[20.5rem] space-y-3 overflow-x-auto p-4 text-[12px]">
-        {TRACE.map(([head, calls]) => {
-          const first = index;
-          if (n <= first) { index += calls.length; return null; }
-          return (
-            <div key={head} className="animate-line">
-              <p className="font-semibold text-lilac">{head}</p>
-              {calls.map(([tool, arg, note, ms]) => {
-                const i = index++;
-                if (n <= i) return null;
-                const running = n === i + 1 && n <= TRACE_TOTAL;
-                return (
-                  <p key={tool + arg} className="animate-line flex items-center gap-2 whitespace-nowrap py-px text-[#d6d1ea]">
-                    <span className="text-violet/80" aria-hidden>›</span>
-                    <span><span className="font-semibold text-neon">{tool}</span><span className="text-cyan-100/70">({arg})</span></span>
-                    <span className="flex-1 text-muted-foreground">{running ? '' : note}</span>
-                    <span className="text-muted-foreground">{running ? '' : ms}</span>
-                    {running ? <Loader2 className="size-3.5 animate-spin text-neon" aria-hidden /> : <Check className="size-3.5 text-matrix" aria-label="ok" />}
-                  </p>
-                );
-              })}
-            </div>
-          );
-        })}
-        {n > TRACE_TOTAL && <p className="animate-line text-matrix">review complete · {TRACE_TOTAL} tool calls · every step logged</p>}
-      </div>
-    </div>
+    <article className="relative mx-auto w-full max-w-lg rounded-2xl border border-sand bg-paper p-6 shadow-lift sm:p-8">
+      <header className="flex items-start justify-between gap-4 border-b border-sand pb-4">
+        <div>
+          <p className="kicker">Official inspection record</p>
+          <p className="mt-1 font-heading text-xl font-semibold">Founders Hall · Room 304-B</p>
+          <p className="mt-0.5 text-[13px] text-stone">Fall semester · move-in Aug 18 · move-out Nov 7</p>
+        </div>
+        <span className="rubber-stamp shrink-0 text-sage">Verified</span>
+      </header>
+      <table className="mt-4 w-full text-[13.5px]">
+        <thead><tr className="text-left text-[12px] text-stone"><th className="pb-2 font-medium">Item</th><th className="pb-2 font-medium">Outcome</th><th className="pb-2 text-right font-medium">Charge</th></tr></thead>
+        <tbody className="divide-y divide-sand">
+          {rows.map(([item, outcome, fee, tone]) => (
+            <tr key={item}><td className="py-2 pr-2 font-medium">{item}</td><td className={`py-2 pr-2 ${tone}`}>{outcome}</td><td className="py-2 text-right font-mono">{fee}</td></tr>
+          ))}
+        </tbody>
+        <tfoot><tr className="border-t border-ink/70"><td colSpan={2} className="pt-3 font-semibold">Total charges</td><td className="pt-3 text-right font-mono font-semibold">$45.00</td></tr></tfoot>
+      </table>
+      <p className="mt-5 text-[12px] leading-relaxed text-stone">Every photo in this record carries a server timestamp and a SHA-256 fingerprint. Print it, attach it to the room condition form, or keep it for an appeal.</p>
+    </article>
   );
 }
 
 function Faq() {
   const [open, setOpen] = useState(0);
   return (
-    <div className="mt-8 divide-y divide-line border-y border-line">
+    <div className="mt-8 divide-y divide-sand border-y border-sand">
       {FAQS.map((f, i) => {
         const on = open === i;
         return (
           <div key={f.q}>
             <h3>
               <button type="button" aria-expanded={on} aria-controls={`faq-${i}`} onClick={() => setOpen(on ? -1 : i)}
-                className={`flex w-full items-center justify-between gap-4 py-5 text-left text-lg font-semibold transition-colors hover:text-neon sm:text-xl ${on ? 'text-neon' : ''}`}>
+                className="flex w-full items-center justify-between gap-4 py-5 text-left font-heading text-lg font-semibold transition-colors hover:text-clay-hover sm:text-xl">
                 {f.q}
-                <ChevronDown className={`size-5 shrink-0 transition-transform duration-300 ${on ? 'rotate-180 text-neon' : 'text-muted-foreground'}`} aria-hidden />
+                <ChevronDown className={`size-5 shrink-0 transition-transform duration-200 ${on ? 'rotate-180 text-clay' : 'text-stone'}`} aria-hidden />
               </button>
             </h3>
-            <div id={`faq-${i}`} className={`grid transition-[grid-template-rows,opacity] duration-300 ease-expo ${on ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-              <div className="overflow-hidden"><p className="max-w-[65ch] pb-5 leading-relaxed text-soft">{f.a}</p></div>
+            <div id={`faq-${i}`} className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${on ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+              <div className="overflow-hidden"><p className="max-w-[65ch] pb-5 leading-relaxed text-walnut">{f.a}</p></div>
             </div>
           </div>
         );
@@ -455,59 +460,79 @@ const PROOFS = [
   [Scale, 'One-tap disputes', 'Students dispute a charge with a reason. Their locked move-in photo is attached automatically.'],
 ];
 
+function ClosingQr() {
+  const url = `${origin()}/login`;
+  return (
+    <div className="grid items-center gap-10 rounded-3xl border border-sand bg-linen px-6 py-12 sm:px-12 md:grid-cols-[1fr_auto] md:py-16">
+      <div>
+        <h2 className="display text-[clamp(2rem,4.4vw,3.4rem)]">Moving in soon? Document it today.</h2>
+        <p className="mt-4 max-w-lg text-lg text-walnut">The best time to stop a fine is before you unpack your first box.</p>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <Link to="/login" className="btn btn-primary btn-xl"><ShieldCheck className="size-5" /> Try the demo</Link>
+          <a href="#how-it-works" className="btn btn-outline btn-xl">See how it works</a>
+        </div>
+      </div>
+      <figure className="mx-auto w-fit rotate-[1.5deg] rounded-2xl border border-sand bg-white p-4 text-center shadow-lift">
+        <QRCodeSVG value={url} size={148} level="M" marginSize={1} fgColor="#1F1C18" title="QR code that opens the WalkThru demo" />
+        <figcaption className="mt-2 text-[12px] font-medium text-walnut">Scan to open on your phone</figcaption>
+      </figure>
+    </div>
+  );
+}
+
 export default function Landing() {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-alabaster">
       <SiteHeader />
       <main className="relative flex-1 overflow-x-clip">
         {/* Hero */}
-        <section className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 pb-20 pt-12 sm:px-8 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
+        <section className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 pb-20 pt-12 sm:px-8 md:pt-16 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
           <div className="animate-rise">
-            <p className="mb-6 inline-flex items-center gap-2 rounded-md border border-cyan-400/35 bg-cyan-400/[0.08] px-2.5 py-1 text-[12.5px] font-semibold text-neon">
-              <span className="live-dot bg-neon" aria-hidden /> Move-in and move-out proof for students
-            </p>
-            <h1 className="display text-[clamp(2.35rem,5.6vw,4.6rem)]">
-              Don’t pay for damage you <span className="text-neon">didn’t do.</span>
+            <p className="kicker mb-5">Move-in and move-out proof for students</p>
+            <h1 className="display text-[clamp(2.5rem,5.8vw,4.75rem)] leading-[1.02]">
+              Don’t pay for damage you <em className="font-medium italic text-clay">didn’t do.</em>
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-soft sm:text-xl">
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-walnut sm:text-xl">
               Scan the QR code on your door, photograph each item, and lock it. After that, nobody can change it. Not even housing.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link to="/login" className="btn btn-primary btn-xl">Try the demo <ArrowRight className="size-5" /></Link>
               <a href="#how-it-works" className="btn btn-outline btn-xl">See how it works</a>
             </div>
-            <ul className="mt-9 flex flex-wrap gap-x-7 gap-y-2 text-[13.5px] text-soft">
-              <li className="flex items-center gap-2"><Check className="size-4 text-neon" aria-hidden /> Server-clock timestamps</li>
-              <li className="flex items-center gap-2"><Check className="size-4 text-neon" aria-hidden /> SHA-256 per file</li>
-              <li className="flex items-center gap-2"><Check className="size-4 text-neon" aria-hidden /> Reviewed by NVIDIA Nemotron</li>
+            <ul className="mt-9 flex flex-wrap gap-x-7 gap-y-2 text-[14px] text-walnut">
+              <li className="flex items-center gap-2"><Check className="size-4 text-sage" aria-hidden /> Server-clock timestamps</li>
+              <li className="flex items-center gap-2"><Check className="size-4 text-sage" aria-hidden /> SHA-256 per file</li>
+              <li className="flex items-center gap-2"><Check className="size-4 text-sage" aria-hidden /> Reviewed by NVIDIA Nemotron</li>
             </ul>
           </div>
-          <div className="animate-rise [animation-delay:140ms]"><CaseFile /></div>
+          <div className="animate-rise [animation-delay:140ms]"><Dossier /></div>
         </section>
 
-        {/* How it works: a real three-step sequence, each stage operable */}
-        <section id="how-it-works" className="scroll-mt-20 border-y border-line bg-obsidian/70">
+        {/* How it works */}
+        <section id="how-it-works" className="scroll-mt-20 border-y border-sand bg-paper">
           <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
             <Reveal>
-              <h2 className="display max-w-3xl text-[clamp(1.9rem,4vw,3.1rem)]">Three steps. Zero surprise fines.</h2>
-              <p className="mt-3 max-w-xl text-soft">Each step below works. Press the shutter, lock it, then try to change it.</p>
+              <p className="kicker">How it works</p>
+              <h2 className="display mt-2 max-w-3xl text-[clamp(1.9rem,4vw,3.1rem)]">Three steps. No surprise fines.</h2>
+              <p className="mt-3 max-w-xl text-walnut">Each step below works. Press the shutter, lock it, then try to change it.</p>
             </Reveal>
             <HowItWorks />
           </div>
         </section>
 
-        {/* Evidence: the fingerprint, demonstrated on the real file */}
+        {/* Evidence */}
         <section id="evidence" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-20 sm:px-8">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
             <Reveal><FingerprintLab /></Reveal>
             <Reveal delay={120}>
-              <h2 className="display text-[clamp(1.9rem,4vw,3.1rem)]">Evidence that holds up.</h2>
-              <p className="mt-3 max-w-lg text-soft">Those fingerprints are computed right now, in your browser, from that photo. Change a single bit and the whole value changes.</p>
-              <dl className="mt-7 space-y-1">
+              <p className="kicker">Evidence</p>
+              <h2 className="display mt-2 text-[clamp(1.9rem,4vw,3.1rem)]">Evidence that holds up.</h2>
+              <p className="mt-3 max-w-lg text-walnut">Those fingerprints are computed right now, in your browser, from that photo. Change a single bit and the whole value changes.</p>
+              <dl className="mt-7 divide-y divide-sand border-y border-sand">
                 {PROOFS.map(([Icon, title, body]) => (
-                  <div key={title} data-lit className="group flex gap-4 rounded-xl border border-transparent p-3 transition-colors hover:bg-white/[0.02]">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-line text-muted-foreground transition-colors duration-200 group-hover:border-cyan-400/50 group-hover:bg-cyan-400/10 group-hover:text-neon"><Icon className="size-5" aria-hidden /></span>
-                    <div><dt className="font-semibold">{title}</dt><dd className="mt-0.5 text-soft">{body}</dd></div>
+                  <div key={title} className="flex gap-4 py-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sage-soft text-sage"><Icon className="size-5" aria-hidden /></span>
+                    <div><dt className="font-semibold">{title}</dt><dd className="mt-0.5 text-walnut">{body}</dd></div>
                   </div>
                 ))}
               </dl>
@@ -515,44 +540,36 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* NVIDIA Nemotron */}
-        <section id="nemotron" className="scroll-mt-20 border-y border-line bg-obsidian/70">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.15fr]">
+        {/* Nemotron: proposes, housing decides */}
+        <section id="nemotron" className="scroll-mt-20 border-y border-sand bg-paper">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.05fr]">
             <Reveal>
-              <p className="mb-5 inline-flex items-center gap-2 text-[13px] font-semibold text-lilac"><Bot className="size-4" aria-hidden /> Powered by NVIDIA Nemotron</p>
-              <h2 className="display text-[clamp(1.9rem,4vw,3.1rem)]">An inspection agent, not a chatbot.</h2>
-              <p className="mt-5 max-w-lg text-lg leading-relaxed text-soft">At move-out, Nemotron decides what to look at, compares every photo pair with its vision model, pulls the dispute evidence, prices damage from the fee schedule and writes the summary. Housing sees every step.</p>
-              <ul className="mt-7 space-y-4 text-soft">
-                <li className="flex gap-3"><Camera className="mt-0.5 size-5 shrink-0 text-lilac" aria-hidden /><span><b className="text-foreground">A coach while you shoot.</b> After each photo it checks framing, light and focus, and suggests a retake if needed.</span></li>
-                <li className="flex gap-3"><Scale className="mt-0.5 size-5 shrink-0 text-lilac" aria-hidden /><span><b className="text-foreground">Nemotron proposes. Code computes. Humans decide.</b> The model never sets a fine; an admin approves every status.</span></li>
+              <p className="kicker">Powered by NVIDIA Nemotron</p>
+              <h2 className="display mt-2 text-[clamp(1.9rem,4vw,3.1rem)]">The AI proposes. People decide.</h2>
+              <p className="mt-5 max-w-lg text-lg leading-relaxed text-walnut">At move-out, Nemotron compares every photo pair, pulls the dispute evidence and drafts a summary. The fee schedule in code sets every amount, and a housing admin signs off on each one.</p>
+              <ul className="mt-7 space-y-4 text-walnut">
+                <li className="flex gap-3"><span className="mt-1 h-4 w-6 shrink-0 rounded border-[1.5px] border-dashed border-walnut/50" aria-hidden /><span><b className="text-ink">Dashed means proposed.</b> Anything the model suggests is drawn with a dashed edge, never a final decision.</span></li>
+                <li className="flex gap-3"><span className="mt-1 h-4 w-6 shrink-0 rounded border border-sand-strong bg-paper shadow-warm" aria-hidden /><span><b className="text-ink">Solid means decided.</b> Only a person at housing turns a proposal into a charge or a waiver.</span></li>
+                <li className="flex gap-3"><Camera className="mt-0.5 size-5 shrink-0 text-clay" aria-hidden /><span><b className="text-ink">A coach while you shoot.</b> After each photo it checks framing, light and focus, and suggests a retake if needed.</span></li>
               </ul>
             </Reveal>
-            <Reveal delay={120}><AgentTrace /></Reveal>
+            <Reveal delay={120}><Statement /></Reveal>
           </div>
         </section>
 
         {/* FAQ */}
         <section id="faq" className="mx-auto max-w-4xl scroll-mt-20 px-5 py-20 sm:px-8">
-          <Reveal><h2 className="display text-[clamp(1.9rem,4vw,3.1rem)]">Questions?</h2></Reveal>
+          <Reveal><p className="kicker">FAQ</p><h2 className="display mt-2 text-[clamp(1.9rem,4vw,3.1rem)]">Questions, answered plainly.</h2></Reveal>
           <Faq />
         </section>
 
-        {/* CTA */}
-        <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
-          <Reveal>
-            <div className="viewfinder relative overflow-hidden rounded-2xl border border-cyan-400/35 bg-obsidian px-6 py-14 text-center sm:px-16 sm:py-20">
-              <h2 className="display text-[clamp(2rem,4.6vw,3.6rem)]">Moving in soon? <span className="text-neon">Document it today.</span></h2>
-              <p className="mx-auto mt-5 max-w-lg text-lg text-soft">The best time to stop a fine is before you unpack your first box.</p>
-              <Link to="/login" className="btn btn-primary btn-xl relative z-[2] mt-9"><ShieldCheck className="size-5" /> Try the demo</Link>
-            </div>
-          </Reveal>
-        </section>
+        <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8"><Reveal><ClosingQr /></Reveal></section>
       </main>
 
-      <footer className="border-t border-line">
+      <footer className="border-t border-sand bg-paper">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-5 py-8 sm:flex-row sm:items-center sm:px-8">
           <Logo />
-          <p className="fact">Built at HackUTD 2026 · Powered by NVIDIA Nemotron</p>
+          <p className="text-[13px] text-stone">Built at HackUTD 2026 · Powered by NVIDIA Nemotron</p>
         </div>
       </footer>
     </div>

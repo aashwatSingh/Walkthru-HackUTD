@@ -5,7 +5,7 @@ import { STATUS_META, fmtUtc, fmtUtcShort, money } from '../lib/format.js';
 const Select = ({ label, value, onChange, options }) => (
   <label className="min-w-0 text-[12px] font-medium text-muted-foreground">{label}
     <select aria-label={label} value={value || ''} onChange={(e) => onChange(e.target.value)}
-      className={`field mt-1 block text-sm ${value ? 'border-cyan-400/70 bg-cyan-400/[0.08] text-neon shadow-[0_0_16px_-6px_rgb(0_240_255/0.6)]' : ''}`}>
+      className={`field mt-1 block text-sm ${value ? 'border-cyan-400/70 bg-cyan-400/[0.08] text-neon' : ''}`}>
       <option value="">All</option>
       {options.map((o) => <option key={o.value ?? o} value={o.value ?? o}>{o.label ?? o}</option>)}
     </select>
@@ -91,7 +91,7 @@ export default function ItemsTable({ rows, total, grandTotal, page, pageSize, on
                   <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-soft" title={fmtUtc(r.before_captured_at)}>{fmtUtcShort(r.before_captured_at)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-soft" title={fmtUtc(r.after_captured_at)}>{fmtUtcShort(r.after_captured_at)}</td>
                   <td className="px-3 py-2.5"><StatusBadge status={r.condition_status} /></td>
-                  <td className="px-3 py-2.5">{ai ? <span className="inline-flex items-center gap-1.5"><Sparkles size={13} className="text-lilac" aria-label="Nemotron" /><StatusBadge status={ai.suggested_status} /></span> : <span className="text-muted-foreground/60">—</span>}</td>
+                  <td className="px-3 py-2.5">{ai ? <span className="inline-flex items-center gap-1.5"><Sparkles size={13} className="text-clay" aria-label="Nemotron" /><StatusBadge status={ai.suggested_status} /></span> : <span className="text-muted-foreground/60">—</span>}</td>
                   <td className={`whitespace-nowrap px-3 py-2.5 font-mono text-[13px] font-medium tabular-nums ${Number(r.estimated_fine) > 0 ? (r.condition_status === 'NEW_DAMAGE_BILLABLE' ? 'text-blush' : 'text-warn') : 'text-muted-foreground'}`}>{money(r.estimated_fine)}</td>
                   <td className="px-3 py-2.5 text-right">
                     <button onClick={(e) => { e.stopPropagation(); onInspect(r); }} className="btn btn-sm btn-outline group-hover:border-cyan-400/60 group-hover:bg-cyan-400/[0.08] group-hover:text-neon"><Columns2 size={14} /> Inspect side-by-side</button>

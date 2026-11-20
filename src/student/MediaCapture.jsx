@@ -28,7 +28,7 @@ export default function MediaCapture({ item, unit, phase, onCapture }) {
       <CameraCapture stampText={stamp} unitCode={unit.unit_code} phaseLabel={phase === 'before' ? 'MOVE-IN' : 'MOVE-OUT'} onCapture={onCapture} />
       {isMockMode && (
         <button type="button" onClick={useSample} disabled={loading} data-lit="amber"
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-warn/60 bg-warn/[0.07] py-3 text-sm font-semibold text-[#ffd36b] transition-[background-color,border-color] duration-150 hover:border-warn hover:bg-warn/15 active:scale-[0.99] disabled:opacity-60">
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-warn/60 bg-warn/[0.07] py-3 text-sm font-semibold text-[#6b4300] transition-[background-color,border-color] duration-150 hover:border-warn hover:bg-warn/15 active:scale-[0.99] disabled:opacity-60">
           {loading ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />} Demo mode: use a sample photo (no camera needed)
         </button>
       )}

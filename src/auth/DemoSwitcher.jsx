@@ -36,19 +36,19 @@ export default function DemoSwitcher() {
   };
 
   return (
-    <div className="no-print flex items-center gap-0.5 rounded-lg border border-line bg-obsidian p-0.5 text-[12.5px] font-medium text-soft" role="group" aria-label="Demo role and scenario switcher">
-      <Users size={14} className="mx-1.5 text-lilac" aria-hidden />
+    <div className="no-print flex items-center gap-0.5 rounded-full border border-sand bg-linen p-0.5 text-[12.5px] font-medium text-walnut" role="group" aria-label="Demo role and scenario switcher">
+      <Users size={14} className="mx-1.5 text-stone" aria-hidden />
       {DEMO_USERS.map((u) => {
         const on = profile?.email === u.email;
         return (
           <button key={u.key} disabled={busy} onClick={() => switchTo(u)} title={`${u.label}: ${u.note}`} aria-pressed={on}
-            className={`rounded-md px-2.5 py-1 transition-[background-color,color,box-shadow] duration-150 disabled:opacity-60 ${on ? 'bg-neon font-semibold text-void shadow-[0_0_16px_-2px_rgb(0_240_255/0.7)]' : 'hover:bg-cyan-400/10 hover:text-neon'}`}>
+            className={`tap inline-flex items-center justify-center rounded-full px-2.5 py-1 transition-[background-color,color,box-shadow] duration-150 disabled:opacity-60 ${on ? 'bg-neon font-semibold text-void' : 'hover:bg-paper hover:text-ink'}`}>
             {u.label}{u.needsPassword && <Lock size={11} className="-mt-0.5 ml-1 inline" aria-hidden />}
           </button>
         );
       })}
       {isMockMode && (
-        <button onClick={reset} title="Reset demo data" aria-label="Reset demo data" className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-cyan-400/10 hover:text-neon"><RefreshCw size={13} /></button>
+        <button onClick={reset} title="Reset demo data" aria-label="Reset demo data" className="tap inline-flex items-center justify-center rounded-full p-1.5 text-stone transition-colors hover:bg-paper hover:text-ink"><RefreshCw size={13} /></button>
       )}
     </div>
   );

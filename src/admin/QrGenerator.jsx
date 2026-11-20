@@ -155,7 +155,7 @@ export default function QrGenerator() {
                   </div>
                   {SITE_CHECK && (
                     <p role={SITE_CHECK.level === 'bad' ? 'alert' : 'status'} data-testid="qr-site-check"
-                      className={`rounded-lg border p-2.5 text-sm ${SITE_CHECK.level === 'bad' ? 'border-warn/50 bg-warn/10 text-[#ffe3a1]' : 'border-cyan-400/40 bg-cyan-400/[0.07] text-cyan-50'}`}>
+                      className={`rounded-lg border p-2.5 text-sm ${SITE_CHECK.level === 'bad' ? 'border-warn/50 bg-warn/10 text-[#6b4300]' : 'border-cyan-400/40 bg-cyan-400/[0.07] text-ink'}`}>
                       {SITE_CHECK.text}
                     </p>
                   )}

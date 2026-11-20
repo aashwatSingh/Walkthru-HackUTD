@@ -7,7 +7,7 @@ import { Mark } from '../components/brand.jsx';
 import { DEMO_USERS, demoEnabled, isMockMode } from '../lib/dbService.js';
 import { homeFor, safeNext } from '../lib/rules.js';
 
-const TONES = { admin: 'bg-violet/30 text-[#ecdfff]', alex: 'bg-matrix/20 text-matrix', jordan: 'bg-cyan-400/20 text-neon', sam: 'bg-warn/20 text-warn' };
+const TONES = { admin: 'bg-linen text-ink', alex: 'bg-sage-soft text-sage', jordan: 'bg-clay-soft text-clay-hover', sam: 'bg-ochre-soft text-ochre-ink' };
 
 export default function LoginPage() {
   const { profile, mfaVerified, secondFactor, signIn, verify2fa, demoSignIn, signOut } = useAuth();
@@ -66,9 +66,9 @@ export default function LoginPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-10">
-      <Link to="/" className="mb-8 inline-flex items-center gap-1.5 self-start rounded-md px-1.5 py-1 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-cyan-400/10 hover:text-neon"><ArrowLeft size={14} /> Back to the site</Link>
+      <Link to="/" className="tap mb-8 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1 text-[13px] font-medium text-walnut transition-colors hover:bg-linen hover:text-ink"><ArrowLeft size={14} /> Back to the site</Link>
       <div className="animate-rise mb-6 flex items-center gap-3.5">
-        <Mark size={48} className="shadow-[0_0_28px_rgb(0_240_255/0.25)]" />
+        <Mark size={48} className="" />
         <div>
           <h1 className="display text-[26px]">WalkThru</h1>
           <p className="mt-1 text-sm text-muted-foreground">Sign in to your room’s inspection record.</p>
@@ -94,13 +94,13 @@ export default function LoginPage() {
             <input id="login-password" ref={passwordRef} type={reveal ? 'text' : 'password'} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)}
               className="field py-2.5 pr-11 font-mono text-[15px]" />
             <button type="button" onClick={() => setReveal((r) => !r)} aria-label={reveal ? 'Hide characters' : 'Show characters'} aria-pressed={reveal}
-              className="absolute inset-y-0 right-1 my-auto flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-cyan-400/10 hover:text-neon">
+              className="absolute inset-y-0 right-1 my-auto tap flex size-9 items-center justify-center rounded-md text-stone transition-colors hover:bg-linen hover:text-ink">
               {reveal ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
         </div>
-        {notice && !error && <p className="animate-rise flex items-center gap-2 rounded-lg border border-cyan-400/40 bg-cyan-400/10 p-2.5 text-sm text-cyan-50" role="status"><Lock size={15} className="shrink-0 text-neon" /> {notice}</p>}
-        {error && <p className="rounded-lg border border-alert/50 bg-alert/10 p-2.5 text-sm text-[#ffd0dd]" role="alert">{error}</p>}
+        {notice && !error && <p className="animate-rise flex items-center gap-2 rounded-lg border border-cyan-400/40 bg-cyan-400/10 p-2.5 text-sm text-ink" role="status"><Lock size={15} className="shrink-0 text-neon" /> {notice}</p>}
+        {error && <p className="rounded-lg border border-brick/25 bg-brick-soft p-2.5 text-sm text-brick-hover" role="alert">{error}</p>}
         <button disabled={busy} className="btn btn-primary btn-lg w-full">
           {busy && !pending ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />} {busy && !pending ? 'Signing in…' : 'Sign in'}
         </button>
@@ -126,7 +126,7 @@ export default function LoginPage() {
               </button>
             ))}
           </div>
-          {isMockMode && <p className="mt-3 text-[12.5px] text-muted-foreground">Or type any demo email with password <code className="rounded bg-cyan-400/10 px-1 py-0.5 font-mono text-neon">demo1234</code>.</p>}
+          {isMockMode && <p className="mt-3 text-[12.5px] text-muted-foreground">Or type any demo email with password <code className="rounded bg-linen px-1 py-0.5 font-mono text-ink">demo1234</code>.</p>}
         </div>
       )}
 

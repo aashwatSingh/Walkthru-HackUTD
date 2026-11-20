@@ -19,13 +19,13 @@ export default function IntegrityBadge({ path, sha, capturedAt }) {
   if (!path) return null;
 
   const base = 'flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg border px-2.5 py-1.5 text-left text-[12.5px] font-medium';
-  if (state === 'loading') return <p className={`${base} border-line text-muted-foreground`}><Loader2 size={14} className="animate-spin text-neon" aria-hidden /> Checking the fingerprint…</p>;
+  if (state === 'loading') return <p className={`${base} border-sand bg-paper text-stone`}><Loader2 size={14} className="animate-spin text-clay" aria-hidden /> Checking the fingerprint…</p>;
   if (state === 'ok') return (
-    <p key="ok" title={sha} className={`${base} animate-tick border-cyan-400/50 bg-cyan-400/10 text-neon shadow-[0_0_18px_-6px_rgb(0_240_255/0.6)]`}>
-      <ShieldCheck size={14} aria-hidden /> Fingerprint matches upload{capturedAt ? ` at ${fmtTime(capturedAt)}` : ''} <span className="font-mono text-[11px] text-cyan-100/80">· {shortHash(sha)}</span>
+    <p key="ok" title={sha} className={`${base} animate-tick border-sage/30 bg-sage-soft text-sage`}>
+      <ShieldCheck size={14} aria-hidden /> Fingerprint matches upload{capturedAt ? ` at ${fmtTime(capturedAt)}` : ''} <span className="font-mono text-[11px] text-sage">· {shortHash(sha)}</span>
     </p>
   );
-  if (state === 'bad') return <p key="bad" title={sha} className={`${base} animate-shake border-alert/60 bg-alert/15 text-blush`}><ShieldAlert size={14} aria-hidden /> Mismatch: file changed since upload</p>;
-  if (state === 'error') return <p className={`${base} border-line text-muted-foreground`}><ShieldQuestion size={14} aria-hidden /> Could not verify the fingerprint</p>;
-  return <p className={`${base} border-line text-muted-foreground`}><ShieldQuestion size={14} aria-hidden /> Not fingerprinted</p>;
+  if (state === 'bad') return <p key="bad" title={sha} className={`${base} animate-shake border-brick/30 bg-brick-soft text-brick-hover`}><ShieldAlert size={14} aria-hidden /> Mismatch: file changed since upload</p>;
+  if (state === 'error') return <p className={`${base} border-sand bg-paper text-stone`}><ShieldQuestion size={14} aria-hidden /> Could not verify the fingerprint</p>;
+  return <p className={`${base} border-sand bg-paper text-stone`}><ShieldQuestion size={14} aria-hidden /> Not fingerprinted</p>;
 }

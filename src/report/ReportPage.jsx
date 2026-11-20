@@ -76,7 +76,7 @@ export default function ReportPage() {
                 {i.condition_status === 'PRE_EXISTING_DAMAGE' && <>Pre-existing; <span className="font-mono">{money(i.standard_charge)}</span> waived. </>}
                 {i.admin_comments && <>Housing: {i.admin_comments}</>}
               </p>
-              {i.dispute_reason && <p className="text-sm text-[#ffe3a1]">Student dispute (<span className="font-mono text-xs">{fmtUtc(i.disputed_at)}</span>): {i.dispute_reason}</p>}
+              {i.dispute_reason && <p className="text-sm text-[#6b4300]">Student dispute (<span className="font-mono text-xs">{fmtUtc(i.disputed_at)}</span>): {i.dispute_reason}</p>}
               {review && !review.error && !review.skipped && <p className="text-xs italic text-muted-foreground">AI-assisted · admin-approved: Nemotron suggested “{review.suggested_status.replaceAll('_', ' ').toLowerCase()}” ({Math.round(review.confidence * 100)}% confidence). {review.rationale}</p>}
             </section>
           );
