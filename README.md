@@ -53,7 +53,7 @@ If it won't open on a phone:
 | Command | What it checks | Needs |
 |---|---|---|
 | `npm test` | Nemotron client (one retry, shared time limit, agent loop), the prompt-injection and redirect guards, room codes and search text | Node 22.18+ |
-| `npm run test:e2e` | 90 browser checks under the production security headers: a build with no database refuses to start, landing-page demos, student wizard, admin dashboard, comparator, Nemotron panel, disputes, QR codes that scan (also printed), report, admin password, and live sign-in with a real authenticator flow (fake Supabase) | first time: `npx playwright install chromium` |
+| `npm run test:e2e` | 97 browser checks under the production security headers: a build with no database refuses to start, landing-page demos, student wizard, admin dashboard, comparator, Nemotron panel, disputes, QR codes that scan (also printed), report, admin password, and live sign-in with a real authenticator flow (fake Supabase) | first time: `npx playwright install chromium` |
 | `npm run test:functions` | the real `ai-review`, `photo-check` and `register-evidence` code under Deno against a fake Supabase + NVIDIA (56 checks) | Deno (fetched by npx if missing); port 8000 free |
 | `npm run test:sql` | 137 attacks and must-work flows against every migration (backdating, tampering, privileges, admin MFA, server-computed fingerprints, rate limits, the audit chain, building-scoped admins) | `psql` + a local Postgres (`SQL_TEST_URL`) |
 
