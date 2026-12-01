@@ -438,7 +438,7 @@ function Faq() {
                 <ChevronDown className={`size-5 shrink-0 transition-transform duration-300 ${on ? 'rotate-180 text-neon' : 'text-muted-foreground'}`} aria-hidden />
               </button>
             </h3>
-            <div id={`faq-${i}`} className={`grid transition-[grid-template-rows,opacity] duration-300 ease-expo ${on ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+            <div id={`faq-${i}`} className={`grid transition-[grid-template-rows,opacity,visibility] duration-300 ease-expo ${on ? 'grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0'}`}>
               <div className="overflow-hidden"><p className="max-w-[65ch] pb-5 leading-relaxed text-soft">{f.a}</p></div>
             </div>
           </div>
