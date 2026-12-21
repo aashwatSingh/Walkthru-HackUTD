@@ -4,10 +4,11 @@ import AppShell from '../components/AppShell.jsx';
 import { PhaseBadge, Spinner, useToast } from '../components/ui.jsx';
 import DoorFlyer from './DoorFlyer.jsx';
 import { createUnit, getUnitsPage } from '../lib/dbService.js';
+import { SITE_URL } from '../lib/paths.js';
 
 // QR codes encode VITE_PUBLIC_SITE_URL when it's set (so codes printed from a laptop open the deployed app),
 // otherwise the address this page is on (right on Vercel without any setting).
-const SITE = (import.meta.env.VITE_PUBLIC_SITE_URL || window.location.origin).replace(/\/$/, '');
+const SITE = (import.meta.env.VITE_PUBLIC_SITE_URL || SITE_URL).replace(/\/$/, '');
 
 // Where phones will actually land, and whether that can work. A phone can't open the laptop's localhost.
 function siteCheck(site) {

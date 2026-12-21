@@ -9,6 +9,7 @@ const vercel = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url)
 const headers = Object.fromEntries((vercel.headers?.[0]?.headers ?? []).map((h) => [h.key, h.value]));
 
 export default defineConfig({
+  base: process.env.BASE_PATH ?? '/', // scripts/build-pages.mjs sets this
   plugins: [react(), tailwindcss()],
   server: { host: true },
   preview: { headers },

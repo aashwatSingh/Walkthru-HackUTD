@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ImagePlus, Loader2 } from 'lucide-react';
 import CameraCapture from './CameraCapture.jsx';
 import { isMockMode } from '../lib/dbService.js';
+import { asset } from '../lib/paths.js';
 
 // Wraps the live camera (no file picker: students cannot upload from the camera roll).
 // In MOCK mode only, a "sample photo" button lets you demo on a laptop without a camera.
@@ -16,7 +17,7 @@ export default function MediaCapture({ item, unit, phase, onCapture }) {
     setLoading(true);
     try {
       const sample = sampleFor(item, phase);
-      const blob = await (await fetch(`/seed/${sample}.jpg`)).blob();
+      const blob = await (await fetch(asset(`/seed/${sample}.jpg`))).blob();
       onCapture({ blob, kind: 'photo', mimeType: 'image/jpeg', capturedAt: new Date().toISOString(), sample });
     } finally {
       setLoading(false);

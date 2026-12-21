@@ -9,6 +9,7 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import { Logo, Reveal, useInView } from '../components/brand.jsx';
 import Wipe from '../components/Wipe.jsx';
 import { homeFor } from '../lib/rules.js';
+import { asset, SITE_URL } from '../lib/paths.js';
 
 // Marketing front door. Every claim here is true of this app, and every demo on it is the real mechanism in
 // miniature: the wipe is the admin comparator, the fingerprints are computed in your browser from the real file.
@@ -106,7 +107,7 @@ function CaseFile() {
         <span className="chip border-matrix/40 bg-matrix/10 text-matrix"><Lock className="size-3" aria-hidden /> Locked</span>
       </div>
       <div className="relative p-3 pb-0">
-        <Wipe beforeUrl="/landing/move-in.jpg" afterUrl="/landing/move-out.jpg" beforeAlt="Move-in photo: window blinds, intact" afterAlt="Move-out photo: window blinds, slats broken"
+        <Wipe beforeUrl={asset('/landing/move-in.jpg')} afterUrl={asset('/landing/move-out.jpg')} beforeAlt="Move-in photo: window blinds, intact" afterAlt="Move-out photo: window blinds, slats broken"
           beforeLabel="Move-in · Aug 18" afterLabel="Move-out · Nov 7" label="Compare the move-in and move-out photo" initial={46} onMove={() => setTouched(true)} />
         {!touched && <p className="pointer-events-none absolute inset-x-0 bottom-3 z-[7] text-center"><span className="rounded-md bg-black/75 px-2.5 py-1 text-[12px] font-medium text-cyan-50">Drag to compare</span></p>}
       </div>
@@ -126,7 +127,7 @@ function CaseFile() {
 }
 
 // ───────── How it works: three stages you can operate ─────────
-const DEMO_URL = `${typeof window === 'undefined' ? '' : window.location.origin}/inspect/FH-210A`;
+const DEMO_URL = `${SITE_URL}/inspect/FH-210A`;
 
 function StageScan() {
   return (
@@ -162,7 +163,7 @@ function StageShoot() {
   return (
     <div className="mx-auto w-full max-w-md">
       <div key={denied} className={`viewfinder scanlines relative overflow-hidden rounded-lg border bg-black ${state === 'locked' ? 'border-matrix/50' : 'border-cyan-400/30'} ${denied ? 'animate-shake' : ''}`}>
-        <img src="/landing/move-in.jpg" alt="Window blinds seen through the camera" className={`aspect-[16/10] w-full object-cover transition-[filter] duration-500 ${state === 'live' ? 'saturate-[0.85]' : ''}`} />
+        <img src={asset('/landing/move-in.jpg')} alt="Window blinds seen through the camera" className={`aspect-[16/10] w-full object-cover transition-[filter] duration-500 ${state === 'live' ? 'saturate-[0.85]' : ''}`} />
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[4] flex items-center justify-between bg-gradient-to-b from-black/85 to-transparent px-3 pb-6 pt-2 font-mono text-[10px] tracking-[0.05em] text-cyan-100/90">
           <span>FH-210A · WINDOW BLINDS</span>
           {state === 'live' && <span className="flex items-center gap-1.5"><span className="live-dot bg-alert" aria-hidden /> LIVE</span>}
@@ -315,7 +316,7 @@ function FingerprintLab() {
     let live = true;
     (async () => {
       if (!globalThis.crypto?.subtle) throw new Error('no crypto');
-      const buf = await (await fetch('/landing/move-out.jpg')).arrayBuffer();
+      const buf = await (await fetch(asset('/landing/move-out.jpg'))).arrayBuffer();
       const sha = hex(await crypto.subtle.digest('SHA-256', buf));
       if (!live) return;
       setBytes(new Uint8Array(buf));
@@ -339,7 +340,7 @@ function FingerprintLab() {
   return (
     <div data-lit={tampered ? 'rose' : undefined} className={`panel overflow-hidden transition-[border-color] duration-300 ${tampered ? 'border-alert/50' : ''}`}>
       <div className="viewfinder scanlines relative border-b border-line bg-black">
-        <img src="/landing/move-out.jpg" alt="Move-out photo of window blinds with broken slats" className="aspect-[16/9] w-full object-cover" />
+        <img src={asset('/landing/move-out.jpg')} alt="Move-out photo of window blinds with broken slats" className="aspect-[16/9] w-full object-cover" />
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[4] flex justify-between bg-gradient-to-b from-black/85 to-transparent px-3 pb-6 pt-2 font-mono text-[10px] tracking-[0.05em] text-cyan-100/90">
           <span>FH-304B · WINDOW BLINDS · MOVE-OUT</span><span>{bytes ? `${(bytes.length / 1024).toFixed(0)} KB` : ''}</span>
         </div>
@@ -552,7 +553,7 @@ export default function Landing() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-5 py-8 sm:flex-row sm:items-center sm:px-8">
           <Logo />
-          <p className="fact">Built at HackUTD 2026 · Powered by NVIDIA Nemotron</p>
+          <p className="fact">Built at HackUTD 2026 with NVIDIA Nemotron · <a className="underline underline-offset-4 hover:text-foreground" href="https://github.com/aashwatSingh/Walkthru-HackUTD">Source on GitHub</a></p>
         </div>
       </footer>
     </div>

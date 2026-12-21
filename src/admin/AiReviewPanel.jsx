@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, Check, Cpu, Database, FileSearch, Loader2, Play, Receipt, Send, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { CopyButton, StatusBadge, useToast } from '../components/ui.jsx';
-import { getAiReviews, getLatestUnitReport, runAiReview, updateAdminAssessment } from '../lib/dbService.js';
+import { getAiReviews, getLatestUnitReport, isMockMode, runAiReview, updateAdminAssessment } from '../lib/dbService.js';
 import { fmtUtc, money } from '../lib/format.js';
 
 // Spec Section 8.4. Nothing is applied automatically: every change is an admin click.
@@ -205,6 +205,11 @@ export default function AiReviewPanel({ unit, rows, onApplied }) {
 
       {state === 'done' && data && (
         <>
+          {isMockMode && (
+            <p className="rounded-lg border border-warn/45 bg-warn/10 px-3 py-2 text-[13px] text-[#ffe3a1]">
+              <b>Pre-written example.</b> This demo has no server, so it replays a sample review in the same format. The live app calls Nemotron.
+            </p>
+          )}
           <div className={`animate-rise flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-[13px] ${data.mode === 'agent' ? 'border-cyan-400/40 bg-cyan-400/[0.07] text-cyan-50' : 'border-violet/35 bg-violet/10 text-[#e4d6ff]'}`} data-testid="ai-mode">
             {data.mode === 'agent' ? <Bot size={16} className="text-neon" /> : <Cpu size={16} className="text-lilac" />}
             <b className={data.mode === 'agent' ? 'text-neon' : ''}>{data.mode === 'agent' ? 'Nemotron agent' : 'Pipeline mode'}</b>

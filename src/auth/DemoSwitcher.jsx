@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Lock, RefreshCw, Users } from 'lucide-react';
 import { useAuth } from './AuthProvider.jsx';
 import { DEMO_USERS, demoEnabled, isMockMode, resetDemo } from '../lib/dbService.js';
+import { SITE_URL } from '../lib/paths.js';
 
 // Top-right "Demo Role & Scenario Switcher": one click = sign out → sign in as that user → go to their screen.
 export default function DemoSwitcher() {
@@ -32,7 +33,7 @@ export default function DemoSwitcher() {
   const reset = async () => {
     if (!window.confirm('Reset all demo data back to the starting sample data?')) return;
     await resetDemo();
-    window.location.assign('/login');
+    window.location.assign(`${SITE_URL}/login`);
   };
 
   return (

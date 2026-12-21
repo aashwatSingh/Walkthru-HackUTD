@@ -23,7 +23,7 @@ function NotConfigured() {
 createRoot(document.getElementById('root')).render(
   misconfigured ? <NotConfigured /> :
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <ToastProvider>
         <AuthProvider>
           <App />

@@ -4,6 +4,7 @@ import { supabase, supabaseKey, supabaseUrl } from './supabaseClient.js';
 import { sha256Hex } from './hash.js';
 import { compressImage, MAX_VIDEO_BYTES } from './image.js';
 import { SORT_COLUMNS, cleanSearch, unitCodeCandidates } from './rules.js';
+import { asset } from './paths.js';
 
 const BUCKET = 'inspection-media';
 
@@ -229,7 +230,7 @@ export async function createUnit({ buildingName, roomNumber, semester, studentNa
 const signed = new Map(); // path → { url, exp }
 export async function getMediaUrl(path) {
   if (!path) return null;
-  if (path.startsWith('/seed/')) return path;
+  if (path.startsWith('/seed/')) return asset(path);
   const hit = signed.get(path);
   if (hit && hit.exp > Date.now()) return hit.url;
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);

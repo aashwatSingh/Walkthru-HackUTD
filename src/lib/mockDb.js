@@ -4,6 +4,7 @@ import { DEMO_PASSWORD, USERS, TEMPLATE, blankItem, seedState } from './mockData
 import { sha256Hex } from './hash.js';
 import { compressImage, MAX_VIDEO_BYTES } from './image.js';
 import { SORT_COLUMNS, applyFilters, cleanSearch, unitCodeCandidates } from './rules.js';
+import { asset } from './paths.js';
 
 const KEY = 'walkthru-mock-v2';
 const USER_KEY = 'walkthru-mock-user';
@@ -322,7 +323,7 @@ export async function createUnit({ buildingName, roomNumber, semester, studentNa
 // ───────── media ─────────
 export async function getMediaUrl(path) {
   if (!path) return null;
-  if (path.startsWith('/seed/')) return path;
+  if (path.startsWith('/seed/')) return asset(path);
   return stored(path);
 }
 export async function verifyMedia(path, expectedSha) {

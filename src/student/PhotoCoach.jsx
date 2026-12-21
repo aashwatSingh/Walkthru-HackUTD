@@ -1,4 +1,7 @@
 import { CheckCircle2, Loader2, Sparkles, TriangleAlert } from 'lucide-react';
+import { isMockMode } from '../lib/dbService.js';
+
+const DEMO_NOTE = isMockMode ? ' (Demo: a pre-written answer.)' : '';
 
 // Nemotron "Capture Coach" result under the photo preview. Advisory only: it never blocks the student.
 export default function PhotoCoach({ state }) {
@@ -13,14 +16,14 @@ export default function PhotoCoach({ state }) {
   if (state.status === 'skipped') return null;
   const r = state.result;
   if (r?.ok) {
-    return <p className={`${base} border-matrix/40 bg-matrix/10 text-[#b9ffe2]`} role="status"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-matrix" /> Looks good. Nemotron says the framing, light, and focus are fine.</p>;
+    return <p className={`${base} border-matrix/40 bg-matrix/10 text-[#b9ffe2]`} role="status"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-matrix" /> Looks good. Nemotron says the framing, light, and focus are fine.{DEMO_NOTE}</p>;
   }
   return (
     <div className={`${base} border-warn/45 bg-warn/10 text-[#ffe3a1]`} role="status">
       <TriangleAlert size={16} className="mt-0.5 shrink-0 text-warn" />
       <div>
         <b>Nemotron suggests a retake:</b> {r?.retake_tip || 'Try again with the whole item in frame, in good light.'}
-        <span className="mt-1 block text-[12px] text-[#ffd36b]/85">This is advice only. You can keep your photo.</span>
+        <span className="mt-1 block text-[12px] text-[#ffd36b]/85">This is advice only. You can keep your photo.{DEMO_NOTE}</span>
       </div>
     </div>
   );

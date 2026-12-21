@@ -3,6 +3,9 @@
 Tamper-proof, timestamped move-in / move-out inspections for university housing, with an NVIDIA Nemotron inspection agent.
 A zero-download **web app**: a QR code on the door opens a guided photo checklist on the student's phone.
 
+**[Try the demo](https://aashwatsingh.github.io/walkthru-hackutd/)**: sample data in your browser, no account. It has no server, so its
+Nemotron answers are pre-written examples; the agent itself is in [`supabase/functions/`](supabase/functions).
+
 Full design and build plan: [`walkthrough_master_build_specification.md`](walkthrough_master_build_specification.md).
 
 ## Run it (2 minutes, no accounts needed)
@@ -47,6 +50,8 @@ If it won't open on a phone:
 - Scanned codes landing on someone else's site: an old `VITE_PUBLIC_SITE_URL` (for example `walkthru.vercel.app`, which is NOT this project). The QR page warns when codes point somewhere a phone can't reach.
 
 `vercel.json` makes links like `/inspect/FH-210A` work.
+
+The public demo is a static copy: `npm run build:pages` builds the sample-data version into `dist/` for GitHub Pages.
 
 ## Tests
 
