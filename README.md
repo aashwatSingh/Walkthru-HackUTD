@@ -6,6 +6,8 @@ A zero-download **web app**: a QR code on the door opens a guided photo checklis
 **[Try the demo](https://aashwatsingh.github.io/walkthru-hackutd/)**: sample data in your browser, no account. It has no server, so its
 Nemotron answers are pre-written examples; the agent itself is in [`supabase/functions/`](supabase/functions).
 
+![WalkThru comparing move-in and move-out photos of the same window blinds, with the AI agent marking new damage](.github/images/screenshot.jpg)
+
 Full design and build plan: [`walkthrough_master_build_specification.md`](walkthrough_master_build_specification.md).
 
 ## Run it (2 minutes, no accounts needed)
@@ -78,3 +80,5 @@ supabase/migrations/     SQL (tables, security rules, seed data)
 supabase/functions/      Edge Functions: register-evidence (server fingerprints), Nemotron (photo-check, ai-review)
 tests/                   unit, browser (Playwright), Edge Function and SQL tests
 ```
+
+A HackUTD team project, built with [Claude Code](https://claude.com/claude-code).
