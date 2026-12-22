@@ -44,6 +44,58 @@ let pageRef; const step = async (name, fn) => { try { await fn(); } catch (e) { 
     check('Landing: FAQ opens the question that was clicked', (await page.getByRole('button', { name: /Does the AI decide who pays/ }).getAttribute('aria-expanded')) === 'true');
   });
 
+  // A closed answer must be hidden from screen readers too (Chromium's real accessibility tree), not just squashed to 0px.
+  await step('faq accessibility', async () => {
+    const faq = page.locator('#faq');
+    const cdp = await ctx.newCDPSession(page);
+    const state = async () => {
+      await page.waitForFunction(() => document.querySelector('#faq').getAnimations({ subtree: true }).length === 0);
+      const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+      const spoken = nodes.filter((n) => !n.ignored && n.role?.value === 'StaticText').map((n) => n.name?.value || '');
+      const rows = await faq.locator('button[aria-controls]').evaluateAll((buttons) => buttons.map((b) => {
+        const p = document.getElementById(b.getAttribute('aria-controls')).querySelector('p');
+        return { expanded: b.getAttribute('aria-expanded'), visibility: getComputedStyle(p).visibility, answer: p.textContent };
+      }));
+      return rows.map((r) => `${r.expanded}/${r.visibility}/${spoken.some((t) => t.includes(r.answer)) ? 'spoken' : 'silent'}`);
+    };
+    // Only answer n is open (-1: none): button, CSS and accessibility tree all agree.
+    const onlyOpen = async (name, n) => {
+      const got = await state();
+      const ok = got.length === 5 && got.every((s, i) => s === (i === n ? 'true/visible/spoken' : 'false/hidden/silent'));
+      check(name, ok, ok ? '' : got.join(' '));
+    };
+    // Clicks question 3, then freezes its transitions at a set time (ms) to look at the answer mid-animation.
+    const during = (ms) => faq.getByRole('button', { name: /Does the AI decide who pays/ }).evaluate(async (b, at) => {
+      b.click();
+      await new Promise((r) => setTimeout(r));
+      const panel = document.getElementById(b.getAttribute('aria-controls'));
+      const moving = panel.getAnimations();
+      moving.forEach((a) => { a.pause(); a.currentTime = at; });
+      const seen = { moving: moving.map((a) => a.transitionProperty), visibility: getComputedStyle(panel.querySelector('p')).visibility };
+      moving.forEach((a) => a.finish());
+      return seen;
+    }, ms);
+    const animated = (s) => s.visibility === 'visible' && ['grid-template-rows', 'opacity', 'visibility'].every((p) => s.moving.includes(p));
+
+    await page.reload();
+    await onlyOpen('Landing: FAQ starts with answer 1 open and the closed answers out of the accessibility tree', 0);
+    const opening = await during(1);
+    check('Landing: an FAQ answer shows as soon as it starts opening', animated(opening), JSON.stringify(opening));
+    await onlyOpen('Landing: opening an FAQ answer exposes it to screen readers and hides the one it replaces', 2);
+    const closing = await during(290);
+    check('Landing: an FAQ answer stays visible until its closing animation ends', animated(closing), JSON.stringify(closing));
+    await onlyOpen('Landing: closing an FAQ answer hides it from screen readers again', -1);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const third = faq.getByRole('button', { name: /Does the AI decide who pays/ });
+    await third.click();
+    await onlyOpen('Landing: with reduced motion, opening an FAQ answer still exposes it', 2);
+    await third.click();
+    await onlyOpen('Landing: with reduced motion, closing an FAQ answer still hides it', -1);
+    await page.emulateMedia({ reducedMotion: null });
+    await cdp.detach();
+  });
+
   // ── 1. unauthenticated QR scan → login → back to the room
   await step('qr redirect', async () => {
     const first = await page.goto(`${BASE}/inspect/FH-210A`);
