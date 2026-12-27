@@ -131,10 +131,10 @@ select t('9j server: a move-in file while move-out is open', :SRV, $$select reg(
 select t('9k server: the move-in photo again as the move-out photo', :SRV, $$select register_evidence(i.id, 'after', i.before_media_path, repeat('a', 64), uid_for('sam.patel@university.edu'), 'sam.patel@university.edu') from inspection_items i join units u on u.id = i.unit_id where u.unit_code = 'BB-112' and i.step_order = 1$$, 'blocked');
 select t('9l server: a unit whose inspection is locked', :SRV, $$select reg('FH-304B', 1, 'after-1700000000010.jpg', 'alex.rivera@university.edu')$$, 'blocked');
 select t('9m server: a fingerprint that is not 64 hex characters', :SRV, $$select reg('BB-112', 1, 'after-1700000000010.jpg', 'sam.patel@university.edu', 'abc')$$, 'blocked');
-select t('9n LEGIT server registers the uploaded file', :SRV, $$select reg('BB-112', 1, 'after-1700000000010.jpg', 'sam.patel@university.edu')$$, 'allowed');
+select t('9n LEGIT server registers the uploaded file', :SRV, $$select reg('BB-112', 1, 'after-1700000000010.jpg', 'sam.patel@university.edu', repeat('a', 64))$$, 'allowed');
 select t('9o ...path, type and fingerprint stored, capture time is the database clock', :S, $$select 1 from inspection_items where after_media_path = path_for('BB-112', 1, 'after-1700000000010.jpg') and after_media_type = 'image' and after_sha256 = repeat('a', 64) and after_captured_at = now()$$, 'allowed');
 select t('9p ...and the audit log names the student', :H, $$select 1 from audit_log where table_name = 'inspection_items' and actor_email = 'sam.patel@university.edu' and actor = uid_for('sam.patel@university.edu') and new_row->>'after_sha256' = repeat('a', 64)$$, 'allowed');
-select t('9q LEGIT the same file registered again (a retry)', :SRV, $$select reg('BB-112', 1, 'after-1700000000010.jpg', 'sam.patel@university.edu')$$, 'allowed');
+select t('9q LEGIT the same file registered again (a retry)', :SRV, $$select reg('BB-112', 1, 'after-1700000000010.jpg', 'sam.patel@university.edu', repeat('a', 64))$$, 'allowed');
 select t('9r server: a registered file given a different fingerprint', :SRV, $$select reg('BB-112', 1, 'after-1700000000010.jpg', 'sam.patel@university.edu', repeat('b', 64))$$, 'blocked');
 select t('9s student swaps the fingerprint', :S, $$update inspection_items set after_sha256 = repeat('b', 64) where id = (select i.id from inspection_items i join units u on u.id = i.unit_id where u.unit_code = 'BB-112' and i.step_order = 1)$$, 'blocked');
 select t('9t student points the row at their other uploaded file', :S, $$update inspection_items set after_media_path = path_for('BB-112', 1, 'after-1700000000011.jpg') where id = (select i.id from inspection_items i join units u on u.id = i.unit_id where u.unit_code = 'BB-112' and i.step_order = 1)$$, 'blocked');
@@ -199,4 +199,57 @@ select t('10aa signed-out visitor calls dashboard_summary()', null, $$select das
 select t('10ab student calls security_status()', :J, $$select security_status()$$, 'blocked');
 select t('10ac LEGIT admin: security_status() reports what is installed', :H, $$select 1 where (security_status()->>'server_fingerprints')::boolean and (security_status()->>'admin_mfa_required')::boolean and (security_status()->>'audit_chain')::boolean and (security_status()->'migrations')::jsonb ? '010_scale_and_safety'$$, 'allowed');
 select t('10ad admin without the second factor calls security_status()', 'housing.admin@university.edu#aal1', $$select security_status()$$, 'blocked');
+rollback;
+
+\echo == 11. One file one use, rooms nobody submits, disputes, locked records, scoped profiles (011)
+begin;
+select t('   (student uploads three move-out files)', :S, $$insert into storage.objects (bucket_id, name) values ('inspection-media', path_for('BB-112', 1, 'after-1700000000040.jpg')), ('inspection-media', path_for('BB-112', 1, 'after-1700000000041.jpg')), ('inspection-media', path_for('BB-112', 2, 'after-1700000000040.jpg'))$$, 'allowed');
+update inspection_items set before_media_path = path_for('BB-112', 1, 'before-1600000000000.jpg'), before_sha256 = repeat('1', 64) where unit_id = (select id from units where unit_code = 'BB-112') and step_order = 1;
+select t('11a the move-in photo''s own bytes, uploaded again as the move-out photo', :SRV, $$select reg('BB-112', 1, 'after-1700000000040.jpg', 'sam.patel@university.edu', repeat('1', 64))$$, 'blocked');
+select t('11b LEGIT a new photo', :SRV, $$select reg('BB-112', 1, 'after-1700000000040.jpg', 'sam.patel@university.edu', repeat('2', 64))$$, 'allowed');
+select t('11c one photo for two items', :SRV, $$select reg('BB-112', 2, 'after-1700000000040.jpg', 'sam.patel@university.edu', repeat('2', 64))$$, 'blocked');
+select t('   (student retakes item 1)', :SRV, $$select reg('BB-112', 1, 'after-1700000000041.jpg', 'sam.patel@university.edu', repeat('3', 64))$$, 'allowed');
+select t('11d a photo that was replaced earlier, now for another item', :SRV, $$select reg('BB-112', 2, 'after-1700000000040.jpg', 'sam.patel@university.edu', repeat('2', 64))$$, 'blocked');
+select t('11e LEGIT the replaced photo put back on its own item', :SRV, $$select reg('BB-112', 1, 'after-1700000000040.jpg', 'sam.patel@university.edu', repeat('2', 64))$$, 'allowed');
+rollback;
+
+begin;
+select t('11f student submits for themselves with the housing function', :S, $$select submit_for_student((select id from units where unit_code = 'BB-112'), 'I would like to skip the photos')$$, 'blocked');
+select t('11g signed-out visitor calls it', null, $$select submit_for_student(gen_random_uuid(), 'some long reason')$$, 'blocked');
+select t('11h admin without the second factor calls it', 'housing.admin@university.edu#aal1', $$select submit_for_student((select id from public.units_all where unit_code = 'BB-112'), 'some long reason')$$, 'blocked');
+select t('11i admin gives no reason', :H, $$select submit_for_student((select id from units where unit_code = 'BB-112'), '  short  ')$$, 'blocked');
+select t('11j LEGIT admin submits an abandoned move-out', :H, $$select submit_for_student((select id from units where unit_code = 'BB-112'), 'Student left on Nov 7 without submitting.')$$, 'allowed');
+select t('11k ...the room is completed, and its student sees the reason', :S, $$select 1 from units where unit_code = 'BB-112' and inspection_phase = 'COMPLETED' and move_out_closed_reason like 'Student left%' and move_out_locked_at is not null$$, 'allowed');
+select t('11l ...the audit log names the admin', :H, $$select 1 from audit_log where table_name = 'units' and actor_email = 'housing.admin@university.edu' and new_row->>'move_out_closed_reason' like 'Student left%'$$, 'allowed');
+select t('11m ...housing can bill an item', :H, $$update inspection_items set condition_status = 'NEW_DAMAGE_BILLABLE', estimated_fine = 45 where unit_id = (select id from units where unit_code = 'BB-112') and step_order = 3$$, 'allowed');
+select t('11n ...and the student can dispute it', :S, $$update inspection_items set condition_status = 'DISPUTE_UNDER_REVIEW', dispute_reason = 'The blinds were fine when I left.' where condition_status = 'NEW_DAMAGE_BILLABLE'$$, 'allowed');
+select t('11o a completed room is submitted again', :H, $$select submit_for_student((select id from units where unit_code = 'BB-112'), 'once more for good measure')$$, 'blocked');
+select t('11p LEGIT admin gives the finished room to the next student', :H, $$insert into units (unit_code, building_name, room_number, semester, assigned_student_name, assigned_student_email) values ('BB2-112', 'Bluebonnet Hall', '112', 'Fall 2026', 'Mallory', 'mallory@university.edu')$$, 'allowed');
+select t('11q ...but not twice while that one is open', :H, $$insert into units (unit_code, building_name, room_number, semester, assigned_student_name, assigned_student_email) values ('BB3-112', 'Bluebonnet Hall', '112', 'Fall 2026', 'X', 'x@university.edu')$$, 'blocked');
+select t('11r LEGIT admin locks a move-in the student left unfinished', :H, $$select submit_for_student((select id from units where unit_code = 'FH-210A'), 'Student never came back to finish.')$$, 'allowed');
+select t('11s ...after which the student cannot add move-in photos', :J, $$insert into storage.objects (bucket_id, name) values ('inspection-media', path_for('FH-210A', 1, 'before-1700000000050.jpg'))$$, 'blocked');
+select t('11t admin writes a reason onto a unit directly (ignored, so nothing matches)', :H, $$with w as (update units set move_in_closed_reason = 'made up afterwards' where unit_code = 'FH-304B' returning move_in_closed_reason) select 1 from w where move_in_closed_reason is not null$$, 'no-rows');
+insert into admin_scopes select id, 'Founders Hall' from profiles where email = 'housing.admin@university.edu';
+select t('11u scoped admin submits for a student in another building', :H, $$select submit_for_student((select id from public.units_all where unit_code = 'BB2-112'), 'not my building at all')$$, 'blocked');
+select t('11v scoped admin reads a profile from another building', :H, $$select 1 from profiles where email = 'priya.nair@university.edu'$$, 'no-rows');
+select t('11w LEGIT scoped admin reads a profile in their building, and their own', :H, $$select 1 where (select count(*) from profiles where email in ('alex.rivera@university.edu', 'housing.admin@university.edu')) = 2$$, 'allowed');
+rollback;
+
+begin;
+select t('11x admin raises a disputed charge', :H, $$update inspection_items set condition_status = 'NEW_DAMAGE_BILLABLE', estimated_fine = 4500, admin_comments = 'because' where condition_status = 'DISPUTE_UNDER_REVIEW'$$, 'blocked');
+select t('11y admin settles a dispute without a comment', :H, $$update inspection_items set condition_status = 'NEW_DAMAGE_BILLABLE', admin_comments = ' ' where condition_status = 'DISPUTE_UNDER_REVIEW'$$, 'blocked');
+select t('11z LEGIT admin waives it, with a comment', :H, $$update inspection_items set condition_status = 'PRE_EXISTING_DAMAGE', estimated_fine = 0, admin_comments = 'Visible at move-in.' where condition_status = 'DISPUTE_UNDER_REVIEW'$$, 'allowed');
+select t('11aa ...then bills more than was disputed', :H, $$update inspection_items set condition_status = 'NEW_DAMAGE_BILLABLE', estimated_fine = 120.01 where dispute_reason is not null$$, 'blocked');
+select t('11ab LEGIT ...or corrects a mistake, up to the disputed amount', :H, $$update inspection_items set condition_status = 'NEW_DAMAGE_BILLABLE', estimated_fine = 120 where dispute_reason is not null$$, 'allowed');
+select t('11ac admin raises the cap itself (ignored, so nothing matches)', :H, $$with w as (update inspection_items set disputed_fine = 9999 where dispute_reason is not null returning disputed_fine) select 1 from w where disputed_fine = 9999$$, 'no-rows');
+select t('11ad admin renames the student on a completed record', :H, $$update units set assigned_student_name = 'Someone Else' where unit_code = 'FH-304B'$$, 'blocked');
+select t('11ae admin changes the room on a completed record', :H, $$update units set room_number = '999' where unit_code = 'FH-304B'$$, 'blocked');
+select t('11af LEGIT admin fixes a typo before move-in is locked', :H, $$update units set assigned_student_name = 'Jordan Lee-Park' where unit_code = 'FH-210A'$$, 'allowed');
+rollback;
+
+begin;
+select t('   (Jordan uploads a file)', :J, $$insert into storage.objects (bucket_id, name) values ('inspection-media', path_for('FH-210A', 1, 'before-1700000000060.jpg'))$$, 'allowed');
+select t('11ag another student counts files by prefix', :S, $$select 1 where evidence_file_count('') > 0 or evidence_file_count('%') > 0 or evidence_file_count((select id::text from public.units_all where unit_code = 'FH-210A') || '/') > 0 or evidence_file_count(regexp_replace(path_for('FH-210A', 1, ''), '$', '')) > 0$$, 'no-rows');
+select t('11ah LEGIT the count works for your own item', :J, $$select 1 where evidence_file_count(path_for('FH-210A', 1, '')) = 1$$, 'allowed');
+select t('11ai student calls evidence_used_elsewhere()', :S, $$select evidence_used_elsewhere(gen_random_uuid(), gen_random_uuid(), 'before', repeat('1', 64))$$, 'blocked');
 rollback;

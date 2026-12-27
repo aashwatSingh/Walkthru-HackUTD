@@ -21,8 +21,10 @@ export type DiffItem = {
   after_captured_at?: string | null;
 };
 
-// True once we know the model takes one image per request: set by the NEMOTRON_IMAGES_PER_REQUEST=1 secret,
-// or learned the first time NVIDIA rejects a two-image request (then later calls skip the failing attempt).
+// True once we know the model takes one image per request: set by the NEMOTRON_IMAGES_PER_REQUEST=1 secret, or
+// learned when NVIDIA rejects a two-image request and then accepts the same photos one at a time (later calls skip
+// the failing attempt). A rejection alone proves nothing: one unreadable photo is refused in the same way, and it
+// would put every review after it on the weaker one-image path.
 let singleImageOnly = Deno.env.get('NEMOTRON_IMAGES_PER_REQUEST') === '1';
 export const visionMode = (): 'multi-image' | 'single-image' => (singleImageOnly ? 'single-image' : 'multi-image');
 export const setSingleImageOnly = (value: boolean) => {
@@ -39,21 +41,27 @@ const askJson = (model: string, messages: ReadonlyArray<ChatMessage>, maxTokens:
 export const rejectsRequestShape = (err: unknown) =>
   err instanceof NemotronHttpError && [400, 413, 415, 422].includes(err.status);
 
+// Too large (413) or the wrong format (415) is about these photos, not about how many the model takes.
+const blamesImageCount = (err: unknown) => err instanceof NemotronHttpError && [400, 422].includes(err.status);
+
 /** Move-in vs move-out comparison. One call with both photos; two calls if the model takes one image at a time. */
 export async function compareImages(
   model: string, item: DiffItem, before: ContentPart, after: ContentPart, { deadline }: Pick<CallOptions, 'deadline'> = {},
 ) {
+  let learned = false;
   if (!singleImageOnly) {
     try {
       return reviewNoteRisk(item, normalizeDiff(await askJson(model, damageDiffMessages(item, before, after), 1500, deadline)));
     } catch (err) {
       if (!rejectsRequestShape(err)) throw err;
-      singleImageOnly = true;
+      learned = blamesImageCount(err);
     }
   }
   // Step 1: describe the move-in photo. Step 2: judge the move-out photo against that description.
   const described = await askJson(model, describePhotoMessages(item, before, 'MOVE-IN'), 800, deadline);
-  return reviewNoteRisk(item, normalizeDiff(await askJson(model, diffAgainstDescriptionMessages(item, after, described), 1500, deadline)));
+  const diff = normalizeDiff(await askJson(model, diffAgainstDescriptionMessages(item, after, described), 1500, deadline));
+  if (learned) singleImageOnly = true; // both photos are fine on their own
+  return reviewNoteRisk(item, diff);
 }
 
 /** Capture Coach. At move-out the move-in photo is a reference; with a one-image model the reference is dropped. */
@@ -69,7 +77,7 @@ export async function checkPhoto(
     return normalizePhotoCheck(await askJson(model, photoCheckMessages(item, photo, useReference ? reference : null), 1200, deadline), useReference);
   } catch (err) {
     if (!useReference || !rejectsRequestShape(err)) throw err;
-    singleImageOnly = true;
+    // Nothing is learned here: the reference may be the unreadable one, and it is not tried on its own.
   }
   return normalizePhotoCheck(await askJson(model, photoCheckMessages(item, photo, null), 1200, deadline), false);
 }

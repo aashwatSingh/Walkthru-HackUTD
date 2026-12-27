@@ -13,9 +13,11 @@ create or replace function public.uid_for(p_email text) returns uuid language sq
 
 -- What the register-evidence Edge Function does last, once it has authenticated p_email and hashed the stored
 -- file: one call to register_evidence(). Run it with who = 'service_role' (see t() below). fname decides the phase.
-create or replace function public.reg(code text, step int, fname text, p_email text, sha text default repeat('a', 64))
+-- Without a sha, the file gets a fingerprint of its own, made from its path: no two photos are the same file.
+create or replace function public.reg(code text, step int, fname text, p_email text, sha text default null)
 returns public.inspection_items language sql as $$
-  select public.register_evidence(i.id, split_part(fname, '-', 1), public.path_for(code, step, fname), sha,
+  select public.register_evidence(i.id, split_part(fname, '-', 1), public.path_for(code, step, fname),
+                                  coalesce(sha, encode(sha256(convert_to(public.path_for(code, step, fname), 'UTF8')), 'hex')),
                                   public.uid_for(p_email), p_email)
   from public.units u join public.inspection_items i on i.unit_id = u.id where u.unit_code = code and i.step_order = step $$;
 

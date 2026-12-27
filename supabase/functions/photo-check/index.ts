@@ -5,13 +5,19 @@
 // Cost guard (a signed-in student could otherwise call this in a loop and spend the NVIDIA credits):
 //   - each uploaded photo is checked ONCE. Asking again returns the saved answer; a parallel request gets 429.
 //     The claim is atomic: the review row's id is derived from the photo, so a second insert fails.
+//   - a check that failed can be tried again, MAX_ATTEMPTS times per photo. A failed check may still have cost two
+//     model calls (an answer that is not JSON), so "failed" must not mean "free to repeat for ever".
 //   - at most MAX_CHECKS_PER_ITEM checks per item and phase (retakes included), then the coach stays quiet.
+//   - at most MAX_CALLS checks per student in WINDOW_SECONDS, across all items.
 import { json, preflight } from '../_shared/cors.ts';
 import { VLM_MODEL } from '../_shared/nemotron.ts';
-import { loadImage, requireUser, serviceClient } from '../_shared/supabase.ts';
+import { loadImage, requireUser, serviceClient, withinRateLimit } from '../_shared/supabase.ts';
 import { checkPhoto } from '../_shared/vision.ts';
 
 const MAX_CHECKS_PER_ITEM = 12;
+const MAX_ATTEMPTS = 3;
+const MAX_CALLS = 30;
+const WINDOW_SECONDS = 600;
 const DEADLINE_MS = 45_000; // the student is waiting: every Nemotron call ends by then
 const STALE_CLAIM_MS = 90_000; // a claim this old belongs to a run that crashed: reuse it
 
@@ -78,21 +84,29 @@ Deno.serve(async (req) => {
   const { data: existing, error: existingError } = await admin
     .from('ai_reviews').select('result, created_at').eq('id', claimId).maybeSingle();
   if (existingError) return unavailable(existingError.message);
+  let attempt = 1;
   if (existing) {
-    if (!existing.result?.pending) return json(existing.result);
-    if (Date.now() - Date.parse(existing.created_at) < STALE_CLAIM_MS) return busy();
-    await admin.from('ai_reviews').delete().eq('id', claimId);
+    const { pending, failed, attempts = 1 } = existing.result ?? {};
+    if (!pending && !failed) return json(existing.result);
+    if (pending && Date.now() - Date.parse(existing.created_at) < STALE_CLAIM_MS) return busy();
+    if (attempts >= MAX_ATTEMPTS) return json({ skipped: true, reason: 'The photo coach could not read this photo' });
+    attempt = attempts + 1;
   }
 
   // 2. Per item and phase cap: a student retakes a few times at most.
   const { count, error: countError } = await admin
     .from('ai_reviews').select('id', { count: 'exact', head: true }).eq('item_id', item.id).eq('kind', kind);
   if (countError) return unavailable(countError.message);
-  if ((count ?? 0) >= MAX_CHECKS_PER_ITEM) return json({ skipped: true, reason: 'Photo coach limit reached for this item' });
+  if (!existing && (count ?? 0) >= MAX_CHECKS_PER_ITEM) return json({ skipped: true, reason: 'Photo coach limit reached for this item' });
+  if (!(await withinRateLimit(admin, auth.user.id, 'photo-check', MAX_CALLS, WINDOW_SECONDS))) {
+    return json({ skipped: true, reason: 'Photo coach limit reached for now' });
+  }
 
   // 3. Claim the photo. Two requests at once: the second insert hits the same primary key and gets 429.
+  // A retry first removes the row it read. created_at makes sure that is not a newer claim by a parallel request.
+  if (existing) await admin.from('ai_reviews').delete().eq('id', claimId).eq('created_at', existing.created_at);
   const { error: claimError } = await admin
-    .from('ai_reviews').insert({ id: claimId, item_id: item.id, kind, model, result: { pending: true, media_path: path } });
+    .from('ai_reviews').insert({ id: claimId, item_id: item.id, kind, model, result: { pending: true, attempts: attempt, media_path: path } });
   if (claimError) return claimError.code === '23505' ? busy() : unavailable(claimError.message);
 
   try {
@@ -109,7 +123,8 @@ Deno.serve(async (req) => {
 
     return json(result);
   } catch (err) {
-    await admin.from('ai_reviews').delete().eq('id', claimId); // free the photo so a later request can try again
+    // Not pending any more, so a later request can try again, but it stays counted.
+    await admin.from('ai_reviews').update({ result: { failed: true, attempts: attempt, media_path: path } }).eq('id', claimId);
     return unavailable(err, 502);
   }
 });

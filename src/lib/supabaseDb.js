@@ -69,6 +69,9 @@ export async function verifySecondFactor(factor, code) {
   const wrongCode = error.code === 'mfa_verification_failed' || error.status === 422;
   throw new Error(wrongCode ? 'That code is not right. Try again.' : error.message);
 }
+// Everything is saved on the server, so nothing here can be left unsaved (see mockDb.js).
+export const hasUnsavedChanges = () => false;
+export const onUnsavedChange = () => () => {};
 export const skipSecondFactor = async () => {}; // one-click demo logins are students: nothing to skip
 
 export const resetDemo = async () => {
@@ -140,6 +143,7 @@ export async function getSetupChecks() {
     if (data.hardening === false) checks.push({ level: 'bad', text: 'Upload rules are missing. Run supabase/migrations/006_hardening.sql.' });
     if (data.server_fingerprints === false) checks.push({ level: 'bad', text: 'Fingerprints still come from the browser. Run supabase/migrations/008_server_fingerprints.sql.' });
     if (data.admin_mfa_required === false) checks.push({ level: 'bad', text: 'Admin two-factor is not enforced by the database yet: the admin password alone still works through the API. You are signed in with two-factor now, so it is safe to run supabase/migrations/007_admin_mfa.sql.' });
+    if (Array.isArray(data.migrations) && !data.migrations.includes('011_evidence_and_closing')) checks.push({ level: 'bad', text: 'Database update 011 has not been run: a student can reuse their move-in photo at move-out, and rooms whose student never submits cannot be closed. Run supabase/migrations/011_evidence_and_closing.sql in the SQL Editor.' });
     if (data.seed_photos_fingerprinted === false) checks.push({ level: 'warn', text: 'Sample photos have no fingerprint. Run supabase/migrations/009_seed_photo_fingerprints.sql.' });
   }
   try {
@@ -207,6 +211,12 @@ export async function submitDispute(itemId, reason) {
 export async function openMoveOut(unitId) {
   return unwrap(await supabase.rpc('open_move_out', { p_unit_id: unitId }));
 }
+// Submits the open phase in the student's place, with a reason they can read (migration 011).
+export async function submitForStudent(unitId, reason) {
+  const { data, error } = await supabase.rpc('submit_for_student', { p_unit_id: unitId, p_reason: reason });
+  if (error?.code === NOT_INSTALLED) throw new Error('This needs database update 011. Run supabase/migrations/011_evidence_and_closing.sql in the SQL Editor.');
+  return unwrap({ data, error });
+}
 export async function updateAdminAssessment(itemId, { status, fine, comments }) {
   const patch = { condition_status: status, estimated_fine: Number(fine) || 0 };
   if (comments !== undefined) patch.admin_comments = comments;
@@ -221,7 +231,7 @@ export async function createUnit({ buildingName, roomNumber, semester, studentNa
     }).select().single();
     if (!error) return data; // the 4 checklist items are created by a database trigger
     if (error.code !== '23505') throw new Error(error.message);
-    if (!/unit_code/.test(`${error.message} ${error.details || ''}`)) throw new Error('That room already exists for this semester.');
+    if (!/unit_code/.test(`${error.message} ${error.details || ''}`)) throw new Error('That room already has an open inspection for this semester.');
   }
   throw new Error('Could not find a free room code for this building. Rename the building or the room.');
 }

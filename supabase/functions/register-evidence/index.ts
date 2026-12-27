@@ -7,12 +7,14 @@
 //   1. authenticates the caller (requireUser) and reads the item and its unit AS the caller, so row security
 //      decides whether they may see it; then checks they are the assigned student and that the phase is open
 //   2. accepts only a path inside this item's folder for this phase: {unit}/{item}/{before|after}-{ms}.{jpg|mp4|webm}
-//   3. downloads the stored file with the service role and computes SHA-256 over the bytes it received
+//   3. downloads the stored file with the service role, checks it really is a photo or video, and computes
+//      SHA-256 over the bytes it received
 //   4. calls register_evidence() (service role only), which repeats every check under a row lock and writes the
 //      path, the type, the fingerprint and the database's own capture time
 // Nothing the caller sends is stored except the path, and the file at that path is what gets hashed.
 // Stored files cannot be overwritten or deleted through the API (no update or delete policy on the bucket).
 import { json, preflight } from '../_shared/cors.ts';
+import { fileProblem } from '../_shared/media.ts';
 import { requireUser, serviceClient, withinRateLimit } from '../_shared/supabase.ts';
 
 const BUCKET = 'inspection-media';
@@ -90,7 +92,10 @@ Deno.serve(async (req) => {
   if (path.endsWith('.jpg') ? file.size > MAX_PHOTO_BYTES : file.size > MAX_VIDEO_BYTES) {
     return json({ error: path.endsWith('.jpg') ? 'Photos must be under 5 MB' : 'Video is over 50 MB. Record a shorter clip.' }, 413);
   }
-  const sha256 = hex(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+  const bytes = await file.arrayBuffer();
+  const problem = fileProblem(new Uint8Array(bytes), path);
+  if (problem) return json({ error: problem }, 415);
+  const sha256 = hex(await crypto.subtle.digest('SHA-256', bytes));
 
   // 4. The database repeats the checks under a lock (the inspection may have been locked meanwhile) and writes.
   const { data: row, error: saveError } = await admin.rpc('register_evidence', {

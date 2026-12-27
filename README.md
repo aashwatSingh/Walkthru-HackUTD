@@ -32,7 +32,7 @@ In mock mode a **"use a sample photo"** button replaces the camera (real mode ha
 
 ## Run it on real Supabase
 
-1. In Supabase, run `supabase/migrations/001_schema.sql`, `002_policies.sql`, `003_seed.sql` (one query each, in order), create the 5 demo users in Authentication → Users (Auto Confirm), then run `004_demo_roles.sql`, `005_evidence_paths.sql`, `006_hardening.sql`, `008_server_fingerprints.sql` and `010_scale_and_safety.sql`. Run `007_admin_mfa.sql` last, after the housing admin has set up two-factor on the site (see [`SECURITY.md`](SECURITY.md)).
+1. In Supabase, run `supabase/migrations/001_schema.sql`, `002_policies.sql`, `003_seed.sql` (one query each, in order), create the 5 demo users in Authentication → Users (Auto Confirm), then run `004_demo_roles.sql`, `005_evidence_paths.sql`, `006_hardening.sql`, `008_server_fingerprints.sql`, `010_scale_and_safety.sql` and `011_evidence_and_closing.sql`. Run `007_admin_mfa.sql` last, after the housing admin has set up two-factor on the site (see [`SECURITY.md`](SECURITY.md)).
 2. `cp .env.example .env.local` and fill in `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_DEMO_PASSWORD`. Leave `VITE_PUBLIC_SITE_URL` empty unless you print QR codes from your laptop (then: your deployed link, never localhost).
 3. Check NVIDIA with one command: `node --no-warnings scripts/verify-nvidia.mjs` (needs `NVIDIA_API_KEY`), then deploy the three Edge Functions (`register-evidence` is required: photo uploads go through it; the two Nemotron ones are the AI): see [`supabase/functions/README.md`](supabase/functions/README.md).
 4. Run `supabase/migrations/009_seed_photo_fingerprints.sql` so the seed photos show the green integrity badge. (`node scripts/hash-seed.mjs` regenerates that SQL: re-run it if you replace a photo in `public/seed/`.)
@@ -59,10 +59,10 @@ The public demo is a static copy: `npm run build:pages` builds the sample-data v
 
 | Command | What it checks | Needs |
 |---|---|---|
-| `npm test` | Nemotron client (one retry, shared time limit, agent loop), the prompt-injection and redirect guards, room codes and search text | Node 22.18+ |
-| `npm run test:e2e` | 97 browser checks under the production security headers: a build with no database refuses to start, landing-page demos, student wizard, admin dashboard, comparator, Nemotron panel, disputes, QR codes that scan (also printed), report, admin password, and live sign-in with a real authenticator flow (fake Supabase) | first time: `npx playwright install chromium` |
-| `npm run test:functions` | the real `ai-review`, `photo-check` and `register-evidence` code under Deno against a fake Supabase + NVIDIA (56 checks) | Deno (fetched by npx if missing); port 8000 free |
-| `npm run test:sql` | 137 attacks and must-work flows against every migration (backdating, tampering, privileges, admin MFA, server-computed fingerprints, rate limits, the audit chain, building-scoped admins) | `psql` + a local Postgres (`SQL_TEST_URL`) |
+| `npm test` | Nemotron client (one retry, shared time limit, agent loop), the fee rules, the prompt-injection and redirect guards, room codes and search text | Node 22.18+ |
+| `npm run test:e2e` | 115 browser checks under the production security headers: a build with no database refuses to start, landing-page demos, student wizard, admin dashboard, comparator, Nemotron panel, disputes, QR codes that scan (also printed), report, admin password, live sign-in with a real authenticator flow (fake Supabase), and the edge cases (storage full, two tabs, crafted links, rooms the student never submits) | first time: `npx playwright install chromium` |
+| `npm run test:functions` | the real `ai-review`, `photo-check` and `register-evidence` code under Deno against a fake Supabase + NVIDIA (66 checks) | Deno (fetched by npx if missing); port 8000 free |
+| `npm run test:sql` | 175 attacks and must-work flows against every migration (backdating, tampering, privileges, admin MFA, server-computed fingerprints, rate limits, the audit chain, building-scoped admins, reused photos, abandoned rooms, disputes) | `psql` + a local Postgres (`SQL_TEST_URL`) |
 
 No accounts or keys: every suite runs in mock mode or against local fakes. GitHub runs all four on every pull request (`.github/workflows/test.yml`).
 

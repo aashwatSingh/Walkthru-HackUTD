@@ -9,6 +9,7 @@ import Charts from './Charts.jsx';
 import ItemsTable from './ItemsTable.jsx';
 import ComparatorModal from './ComparatorModal.jsx';
 import AiReviewPanel from './AiReviewPanel.jsx';
+import SubmitForStudent from './SubmitForStudent.jsx';
 import { getAiReviews, getDashboardPage, getDashboardSummary, getInspectionItems, getSetupChecks, getUnitsPage, openMoveOut } from '../lib/dbService.js';
 
 const LIT = { MOVE_IN_OPEN: '', MOVE_IN_LOCKED: 'violet', MOVE_OUT_OPEN: 'amber', COMPLETED: 'matrix' };
@@ -48,6 +49,7 @@ export default function AdminDashboard() {
   const [opening, setOpening] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [reviewUnit, setReviewUnit] = useState(null);
+  const [submitUnit, setSubmitUnit] = useState(null);
   const [reviewRows, setReviewRows] = useState(null);
   const [aiByItem, setAiByItem] = useState({});
   const roomsRef = useRef(null);
@@ -210,6 +212,7 @@ export default function AdminDashboard() {
                     {u.inspection_phase === 'COMPLETED' && <button onClick={() => setReviewUnit(u)} className="btn btn-sm btn-violet"><Sparkles size={13} className="text-lilac" /> Run Nemotron Review</button>}
                     {u.inspection_phase === 'COMPLETED' && <Link to={`/report/${u.unit_code}`} className="btn btn-sm btn-outline"><FileText size={13} /> View report</Link>}
                     {(u.inspection_phase === 'MOVE_IN_OPEN' || u.inspection_phase === 'MOVE_OUT_OPEN') && <span className="flex h-8 items-center gap-1.5 text-[12.5px] text-muted-foreground"><Hourglass size={13} aria-hidden /> Waiting for the student</span>}
+                    {(u.inspection_phase === 'MOVE_IN_OPEN' || u.inspection_phase === 'MOVE_OUT_OPEN') && <button type="button" onClick={() => setSubmitUnit(u)} className="btn btn-sm btn-outline">Submit for them</button>}
                     <button type="button" onClick={() => applyFilter({ unitCode: selected ? undefined : u.unit_code })} aria-pressed={selected} title={selected ? 'Show every room again' : `Show only ${u.unit_code} in the table`}
                       className={`btn btn-sm btn-icon ml-auto size-8 ${selected ? 'btn-tone-cyan' : 'btn-ghost text-muted-foreground'}`} aria-label={`Filter the table to ${u.unit_code}`}><ListFilter size={14} /></button>
                   </div>
@@ -243,6 +246,7 @@ export default function AdminDashboard() {
       </div>
 
       {openRow && <ComparatorModal key={openRow.id} row={openRow} rows={table.rows} onNavigate={setOpenId} onClose={() => setOpenId(null)} onChanged={refresh} />}
+      {submitUnit && <SubmitForStudent unit={submitUnit} onClose={() => setSubmitUnit(null)} onDone={refresh} />}
       {reviewUnit && (
         <Modal title={`Nemotron review: ${reviewUnit.unit_code}`} onClose={() => setReviewUnit(null)} wide>
           {reviewRows
