@@ -21,10 +21,31 @@ function load() {
   if (!state) state = seedState();
   return state;
 }
+
+// True while the browser refuses to store the latest changes (its storage is full). They work until a reload.
+let unsaved = false;
+const unsavedListeners = new Set();
+export const hasUnsavedChanges = () => unsaved;
+export function onUnsavedChange(listener) {
+  unsavedListeners.add(listener);
+  return () => unsavedListeners.delete(listener);
+}
 function save() {
+  const before = unsaved;
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
-  } catch { /* quota: media stays in memMedia for this session */ }
+    unsaved = false;
+  } catch {
+    unsaved = true; // media stays in memMedia for this session
+  }
+  if (unsaved !== before) unsavedListeners.forEach((l) => l());
+}
+
+// Another tab saved something: read it again before the next change, or this tab would write its older copy over it.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if ((e.key === KEY || e.key === null) && !unsaved) state = null;
+  });
 }
 
 const me = () => {
@@ -221,14 +242,22 @@ export async function registerEvidence(itemId, phase, path) {
   if (row[`${phase}_media_path`] === path && row[`${phase}_sha256`] !== sha) {
     throw new Error("A file's type and fingerprint are set once, when it is uploaded");
   }
-  Object.assign(row, {
+  // One file, one use (migration 011). The demo's sample photos stand in for new ones, so they may repeat.
+  const samples = load().samples || {};
+  const usedElsewhere = !samples[path] && load().items.some((i) => ['before', 'after'].some((ph) =>
+    i[`${ph}_sha256`] === sha && !samples[i[`${ph}_media_path`]] && !i[`${ph}_media_path`]?.startsWith('/seed/') && !(i.id === row.id && ph === phase)));
+  if (usedElsewhere) throw new Error('This exact file is already used as evidence. Take a new photo.');
+  // Hashing took a moment, and another tab may have saved meanwhile: write to the data as it is now.
+  const current = load().items.find((i) => i.id === itemId);
+  load().media[path] = dataUrl;
+  Object.assign(current, {
     [`${phase}_media_path`]: path,
     [`${phase}_media_type`]: path.endsWith('.jpg') ? 'image' : 'video',
     [`${phase}_sha256`]: sha,
     [`${phase}_captured_at`]: new Date().toISOString(), // server time in the real database
   });
   save();
-  return clone(row);
+  return clone(current);
 }
 export async function removeStudentMedia(item, phase) {
   const p = need(me());
@@ -275,7 +304,7 @@ export async function submitDispute(itemId, reason) {
     throw new Error('Only housing admins can change assessments');
   }
   if (reason.trim().length < 10) throw new Error('Please explain your dispute in at least 10 characters.');
-  Object.assign(row, { condition_status: 'DISPUTE_UNDER_REVIEW', dispute_reason: reason.trim(), disputed_at: new Date().toISOString() });
+  Object.assign(row, { condition_status: 'DISPUTE_UNDER_REVIEW', dispute_reason: reason.trim(), disputed_at: new Date().toISOString(), disputed_fine: row.estimated_fine });
   save();
   return clone(row);
 }
@@ -290,13 +319,35 @@ export async function openMoveOut(unitId) {
   save();
   return clone(u);
 }
+// Mirrors submit_for_student() (migration 011).
+export async function submitForStudent(unitId, reason) {
+  const p = need(me());
+  if (p.role !== 'admin') throw new Error('Admins only');
+  const text = String(reason ?? '').trim();
+  if (text.length < 10) throw new Error('Give a reason of at least 10 characters: the student sees it');
+  const u = unitOf(unitId);
+  const now = new Date().toISOString();
+  if (u?.inspection_phase === 'MOVE_IN_OPEN') Object.assign(u, { inspection_phase: 'MOVE_IN_LOCKED', move_in_locked_at: now, move_in_closed_reason: text });
+  else if (u?.inspection_phase === 'MOVE_OUT_OPEN') Object.assign(u, { inspection_phase: 'COMPLETED', move_out_locked_at: now, move_out_closed_reason: text });
+  else throw new Error(`Nothing to submit while the unit is ${u?.inspection_phase}`);
+  save();
+  return clone(u);
+}
 export async function updateAdminAssessment(itemId, { status, fine, comments }) {
   const p = need(me());
   const row = load().items.find((i) => i.id === itemId);
   const u = unitOf(row.unit_id);
   if (p.role !== 'admin') throw new Error('Only housing admins can change assessments');
   if (u.inspection_phase !== 'COMPLETED') throw new Error('Assess items after move-out is submitted');
-  Object.assign(row, { condition_status: status, estimated_fine: Number(fine) || 0, admin_comments: comments ?? row.admin_comments, reviewed_by: p.id, reviewed_at: new Date().toISOString() });
+  const amount = Number(fine) || 0;
+  const comment = comments ?? row.admin_comments;
+  if (amount < 0) throw new Error('A fine cannot be negative');
+  if (row.dispute_reason) { // mirrors dispute_rules() (migration 011)
+    const cap = Number(row.disputed_fine ?? Math.max(row.estimated_fine, row.standard_charge));
+    if (amount > cap) throw new Error(`A disputed charge can be kept or lowered, not raised above $${cap.toFixed(2)}`);
+    if (!comment?.trim()) throw new Error('Add a comment explaining your decision. It is required for disputes.');
+  }
+  Object.assign(row, { condition_status: status, estimated_fine: amount, admin_comments: comment, reviewed_by: p.id, reviewed_at: new Date().toISOString() });
   save();
   return clone(row);
 }
@@ -304,8 +355,8 @@ export async function createUnit({ buildingName, roomNumber, semester, studentNa
   const p = need(me());
   if (p.role !== 'admin') throw new Error('Only housing admins can create units');
   const s = load();
-  if (s.units.some((u) => u.building_name === buildingName.trim() && u.room_number === roomNumber.trim() && u.semester === semester.trim())) {
-    throw new Error('That room already exists for this semester.');
+  if (s.units.some((u) => u.building_name === buildingName.trim() && u.room_number === roomNumber.trim() && u.semester === semester.trim() && u.inspection_phase !== 'COMPLETED')) {
+    throw new Error('That room already has an open inspection for this semester.');
   }
   const code = unitCodeCandidates(buildingName, roomNumber).find((c) => !s.units.some((u) => u.unit_code === c));
   if (!code) throw new Error('Could not find a free room code for this building. Rename the building or the room.');

@@ -3,6 +3,7 @@ import { LayoutDashboard, LogOut, QrCode } from 'lucide-react';
 import { Logo } from './brand.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import DemoSwitcher from '../auth/DemoSwitcher.jsx';
+import UnsavedNotice from './UnsavedNotice.jsx';
 import { homeFor } from '../lib/rules.js';
 
 const initials = (name = '') => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -39,7 +40,7 @@ export default function AppShell({ children, wide = false }) {
           </div>
         </div>
       </header>
-      <main className={`animate-rise relative mx-auto px-4 py-6 ${width}`}>{children}</main>
+      <main className={`animate-rise relative mx-auto px-4 py-6 ${width}`}><UnsavedNotice />{children}</main>
     </div>
   );
 }

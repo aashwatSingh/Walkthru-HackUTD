@@ -34,9 +34,15 @@ end $$;
 -- Files already stored for one item. A function, because a policy on storage.objects cannot query
 -- storage.objects itself (infinite recursion). If this role could not see the files it would count 0,
 -- so the cap would simply not apply: it can never block a legitimate upload by mistake.
+-- It only answers about the caller's own room: anyone signed in may call it, and counting by prefix would
+-- otherwise spell out other rooms' file paths one character at a time.
 create or replace function evidence_file_count(p_folder text) returns bigint
 language sql stable security definer set search_path = '' as $$
-  select count(*) from storage.objects where bucket_id = 'inspection-media' and name like p_folder || '%';
+  select count(*) from storage.objects
+  where p_folder ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/$'
+    and exists (select 1 from public.units u where u.id::text = split_part(p_folder, '/', 1)
+                and u.assigned_student_email = lower(auth.jwt()->>'email'))
+    and bucket_id = 'inspection-media' and name like p_folder || '%';
 $$;
 
 -- {unit_id}/{item_id}/{before|after}-{epochMs}.{jpg|mp4|webm}; "before" only while move-in is open,

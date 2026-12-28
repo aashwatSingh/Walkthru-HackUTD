@@ -21,7 +21,7 @@ export default function ComparatorModal({ row, rows = [], onNavigate, onClose, o
   const bothImages = row.before_media_type === 'image' && row.after_media_type === 'image' && row.before_media_path && row.after_media_path;
   const [view, setView] = useState('side');
   const [comment, setComment] = useState(row.admin_comments || '');
-  const [fine, setFine] = useState(row.condition_status === 'NEW_DAMAGE_BILLABLE' ? row.estimated_fine : row.standard_charge);
+  const [fine, setFine] = useState(row.condition_status === 'NEW_DAMAGE_BILLABLE' || row.condition_status === 'DISPUTE_UNDER_REVIEW' ? row.estimated_fine : row.standard_charge);
   const [busy, setBusy] = useState('');
   const [ai, setAi] = useState(null);
   const commentRef = useRef(null);
@@ -125,7 +125,7 @@ export default function ComparatorModal({ row, rows = [], onNavigate, onClose, o
           <label className="label">Comment{disputed && <span className="text-blush"> (required for disputes)</span>}
             <textarea ref={commentRef} value={comment} onChange={(e) => setComment(e.target.value)} rows={2} disabled={!assess} className="field mt-1.5" placeholder="Visible to the student." />
           </label>
-          <label className="label">Fine if billable ($)
+          <label className="label">Fine if billable ($){disputed && <span className="font-normal text-muted-foreground"> · at most {money(row.estimated_fine)}</span>}
             <input type="number" min="0" step="0.01" value={fine} onChange={(e) => setFine(e.target.value)} disabled={!assess} className="field mt-1.5 font-mono" />
           </label>
         </div>

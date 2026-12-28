@@ -15,6 +15,8 @@ const MOCK_ENV = { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', VITE_PUBLI
 
 const SUITES = [
   { name: 'app', port: 4173, env: { VITE_ADMIN_NEEDS_PASSWORD: '' }, file: 'app.e2e.cjs' },
+  // What happens off the happy path: storage full, two tabs, crafted links, rooms the student never submits.
+  { name: 'edge-cases', port: 4177, env: { VITE_ADMIN_NEEDS_PASSWORD: '' }, file: 'edge-cases.e2e.cjs' },
   // Built the way the real site behaves: the housing admin must type its own password.
   { name: 'admin-password', port: 4174, env: { VITE_ADMIN_NEEDS_PASSWORD: 'true' }, file: 'admin-password.e2e.cjs' },
   // Built in LIVE mode against a fake Supabase (answered inside the test): the real sign-in and authenticator flow.

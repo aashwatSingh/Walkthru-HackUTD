@@ -39,8 +39,13 @@ export const lockInspection = (...a) => impl.lockInspection(...a);
 export const submitDispute = (...a) => impl.submitDispute(...a);
 
 export const openMoveOut = (...a) => impl.openMoveOut(...a);
+export const submitForStudent = (...a) => impl.submitForStudent(...a);       // (unitId, reason): housing submits a phase the student left open
 export const updateAdminAssessment = (...a) => impl.updateAdminAssessment(...a);
 export const createUnit = (...a) => impl.createUnit(...a);
+
+// Demo mode only: true while the browser's storage is full and the latest changes would not survive a reload.
+export const hasUnsavedChanges = () => impl.hasUnsavedChanges();
+export const onUnsavedChange = (listener) => impl.onUnsavedChange(listener);
 
 export const getMediaUrl = (...a) => impl.getMediaUrl(...a);
 export const verifyMedia = (...a) => impl.verifyMedia(...a);

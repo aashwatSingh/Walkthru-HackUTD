@@ -6,6 +6,16 @@ import AppShell from '../components/AppShell.jsx';
 import { EvidenceFrame, MediaView, Spinner, StatusBadge } from '../components/ui.jsx';
 import { getAiReviews, getAuditHead, getInspectionItems, getUnitByCode } from '../lib/dbService.js';
 import { fmtUtc, money } from '../lib/format.js';
+import { closedByHousing } from '../lib/rules.js';
+
+// What housing did with Nemotron's suggestion. "Approved" only when the decision came after it and matches it.
+function aiOutcome(item, saved) {
+  const { suggested_status: status, suggested_fine: fine } = saved.result;
+  if (item.condition_status === 'UNREVIEWED') return 'AI suggestion · not reviewed by housing yet';
+  const approved = item.condition_status === status && Number(item.estimated_fine) === Number(fine || 0)
+    && item.reviewed_at && Date.parse(item.reviewed_at) >= Date.parse(saved.created_at);
+  return approved ? 'AI-assisted · admin-approved' : 'AI suggestion · housing decided separately';
+}
 
 // /report/:unitCode: a print-optimised record of the whole room. "Download PDF" = the browser's Save as PDF.
 export default function ReportPage() {
@@ -49,10 +59,12 @@ export default function ReportPage() {
           <h1 className="display mt-2 text-[26px]">{unit.building_name} · Room {unit.room_number}</h1>
           <p className="mt-1 text-sm text-soft">{unit.assigned_student_name} · <span className="font-mono text-xs">{unit.assigned_student_email}</span> · {unit.semester}</p>
           <p className="mt-1.5 font-mono text-[11px] text-soft">Move-in locked: <b>{fmtUtc(unit.move_in_locked_at)}</b> · Move-out locked: <b>{fmtUtc(unit.move_out_locked_at)}</b> (server time)</p>
+          {closedByHousing(unit).map((c) => <p key={c.phase} className="mt-1.5 text-sm text-[#ffe3a1]"><b>{c.phase} was submitted by housing, not by the student:</b> {c.reason}</p>)}
         </header>
 
         {items.map((i) => {
-          const review = ai[i.id]?.DAMAGE_DIFF?.result;
+          const saved = ai[i.id]?.DAMAGE_DIFF;
+          const review = saved?.result;
           return (
             <section key={i.id} className="break-inside-avoid space-y-2.5 border-b border-line pb-5">
               <div className="flex flex-wrap items-center gap-2"><h2 className="text-[17px] font-bold">{i.step_order}. {i.item_name}</h2><span className="text-[12px] text-muted-foreground">{i.zone_category}</span><span className="ml-auto"><StatusBadge status={i.condition_status} /></span></div>
@@ -77,7 +89,7 @@ export default function ReportPage() {
                 {i.admin_comments && <>Housing: {i.admin_comments}</>}
               </p>
               {i.dispute_reason && <p className="text-sm text-[#ffe3a1]">Student dispute (<span className="font-mono text-xs">{fmtUtc(i.disputed_at)}</span>): {i.dispute_reason}</p>}
-              {review && !review.error && !review.skipped && <p className="text-xs italic text-muted-foreground">AI-assisted · admin-approved: Nemotron suggested “{review.suggested_status.replaceAll('_', ' ').toLowerCase()}” ({Math.round(review.confidence * 100)}% confidence). {review.rationale}</p>}
+              {review && !review.error && !review.skipped && <p className="text-xs italic text-muted-foreground">{aiOutcome(i, saved)}: Nemotron suggested “{review.suggested_status.replaceAll('_', ' ').toLowerCase()}” ({Math.round(review.confidence * 100)}% confidence). {review.rationale}</p>}
             </section>
           );
         })}

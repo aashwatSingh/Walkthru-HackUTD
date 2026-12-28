@@ -5,7 +5,7 @@ the NVIDIA part of WalkThru (spec Section 8): Nemotron runs inside the inspectio
 
 | Function | Who calls it | What it does |
 |---|---|---|
-| `register-evidence` | Student app, right after each upload (`uploadStudentMedia`) | Downloads the stored file, computes its SHA-256 **on the server**, and puts path, type, fingerprint and capture time on the checklist item through `register_evidence()` (migration `008`). The only way a photo gets onto an item: the browser cannot write those columns. Needs no secrets. |
+| `register-evidence` | Student app, right after each upload (`uploadStudentMedia`) | Downloads the stored file, checks that it really is a photo or video, computes its SHA-256 **on the server**, and puts path, type, fingerprint and capture time on the checklist item through `register_evidence()` (migration `008`). The only way a photo gets onto an item: the browser cannot write those columns. Needs no secrets. |
 | `photo-check` | Student app, after each photo upload | Capture Coach: is this the right item, framed, lit, sharp, and (at move-out) the same angle as move-in? Returns a retake tip. Advisory only. |
 | `ai-review` | Admin, "Run Nemotron Review" on a `COMPLETED` unit | **Tool-calling agent:** the Nemotron text model plans the review and calls tools (`list_items`, `compare_photos` → Nemotron vision, `calculate_fee` → fee schedule in code, `get_dispute_evidence`, `submit_review`). Falls back to a fixed pipeline if tool calling fails. |
 
@@ -75,7 +75,7 @@ npx supabase functions deploy ai-review --no-verify-jwt --project-ref <project-r
 `register-evidence` goes with `supabase/migrations/008_server_fingerprints.sql`; the order to roll them out is in [`SECURITY.md`](../../SECURITY.md).
 `--no-verify-jwt` is required: each function checks the caller itself (`requireUser` in `_shared/supabase.ts`).
 
-**Dashboard (no CLI or Docker):** Edge Functions → Deploy a new function → Via Editor, once per function. The editor deploys each function on its own, so add the `_shared/` files (`cors.ts`, `nemotron.ts`, `prompts.mjs`, `supabase.ts`, `vision.ts`, plus `agent.ts` and `review-tools.ts` for `ai-review`; `register-evidence` needs only `cors.ts`, `supabase.ts` and `nemotron.ts`) as files inside the function and change `'../_shared/` to `'./` in `index.ts`. Then turn **off** JWT verification in the function's settings.
+**Dashboard (no CLI or Docker):** Edge Functions → Deploy a new function → Via Editor, once per function. The editor deploys each function on its own, so add the `_shared/` files (`cors.ts`, `nemotron.ts`, `prompts.mjs`, `supabase.ts`, `vision.ts`, plus `agent.ts` and `review-tools.ts` for `ai-review`; `register-evidence` needs only `cors.ts`, `supabase.ts`, `nemotron.ts` and `media.ts`) as files inside the function and change `'../_shared/` to `'./` in `index.ts`. Then turn **off** JWT verification in the function's settings.
 
 ## 4. Call them from the app
 ```js

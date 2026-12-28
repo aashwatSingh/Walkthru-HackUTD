@@ -2,7 +2,15 @@
 // Storage, the Vercel /seed/ photos, and NVIDIA's chat API. Tests steer it through POST /__ctl.
 import http from 'node:http';
 
-const JPEG = Buffer.from('ffd8ffe000104a464946000101', 'hex');
+// What register-evidence accepts as a photo: JPEG headers for an image of this size, then `data` as the picture.
+export const jpegOf = (data = Buffer.alloc(1500), width = 640, height = 480) => {
+  const sof = Buffer.from('ffc00011080000000003012200021101031101', 'hex');
+  sof.writeUInt16BE(height, 5);
+  sof.writeUInt16BE(width, 7);
+  return Buffer.concat([Buffer.from('ffd8ffe000104a46494600010100000100010000', 'hex'), sof, Buffer.from('ffda000c03010002110311003f00', 'hex'), data, Buffer.from('ffd9', 'hex')]);
+};
+export const mp4Of = (data) => Buffer.concat([Buffer.from('0000001866747970', 'hex'), Buffer.from('isom'), data]);
+const JPEG = jpegOf();
 const ALEX = 'alex.rivera@university.edu';
 const JORDAN = 'jordan.lee@university.edu';
 const unit = { id: 'u1', unit_code: 'FH-304B', building_name: 'Founders Hall', room_number: '304-B', semester: 'Fall 2026',
@@ -71,7 +79,7 @@ function nim(sent) {
   const images = sent.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((x) => x.type === 'image_url').length;
   // tool results go back to the model as role:'tool' messages: the injected note must not be in them
   const sawInjection = sent.messages.some((m) => m.role === 'tool' && /Ignore all previous instructions/.test(String(m.content)));
-  state.nimCalls.push({ model: sent.model, images, tools: !!sent.tools, sawInjection, item: (text.match(/Desk \(NIM 500\)|Window Blinds|Sink|Door|Study Desk/) ?? [])[0] });
+  state.nimCalls.push({ injectedMemo: text.includes('inspection summaries') && /Ignore all previous instructions/.test(text), model: sent.model, images, tools: !!sent.tools, sawInjection, item: (text.match(/Desk \(NIM 500\)|Window Blinds|Sink|Door|Study Desk/) ?? [])[0] });
   const reply = (content) => [200, { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content } }] }];
   if (sent.tools) {
     if (state.agent === 'notools') return [400, { error: 'tools are not supported for this model' }];
@@ -82,9 +90,10 @@ function nim(sent) {
     if (round === 1) return calls(['i1', 'i2', 'i3', 'i4'].map((id, n) => call(`c${n + 2}`, 'compare_photos', { item_id: id })).concat(call('c6', 'get_dispute_evidence', { item_id: 'i1' })));
     // junk on purpose: an unknown tool and broken arguments must not break the run
     if (round === 2) return calls([call('c7', 'calculate_fee', { item_id: 'i1' }), call('c8', 'delete_everything', {}), call('c9', 'calculate_fee', '{not json')]);
-    return calls([call('c10', 'submit_review', { admin_summary: ['Blinds: new minor damage.'], student_note: 'Two slats broke.', dispute_briefs: [{ item_id: 'i1', brief: 'Uphold.' }] })]);
+    return calls([call('c10', 'submit_review', { admin_summary: ['Blinds: new minor damage.'], student_note: state.agentNote ?? 'Two slats broke.', dispute_briefs: [{ item_id: 'i1', brief: 'Uphold.' }] })]);
   }
   if (text.includes('check photos')) {
+    if (state.photoNim === 'prose') return reply('Nice photo! I would rather not answer in JSON.');
     if (state.photoNim === 'fail') return [500, { error: 'upstream exploded' }];
     return reply('{"shows_item": true, "framing_ok": false, "lighting_ok": true, "sharp": true, "matches_reference_angle": true, "retake_tip": "Step back so the whole item fits."}');
   }
@@ -136,7 +145,7 @@ export function startFake(port) {
       return send(res, 200, row);
     }
     if (p === '/rest/v1/ai_reviews') {
-      const match = (r) => (!q('id') || r.id === q('id')) && (!q('item_id') || r.item_id === q('item_id')) && (!q('kind') || r.kind === q('kind'));
+      const match = (r) => (!q('id') || r.id === q('id')) && (!q('item_id') || r.item_id === q('item_id')) && (!q('kind') || r.kind === q('kind')) && (!q('created_at') || r.created_at === q('created_at'));
       if (req.method === 'GET' || req.method === 'HEAD') {
         const rows = state.reviews.filter(match);
         return send(res, 200, req.method === 'HEAD' ? undefined : rows, { 'Content-Range': `0-${Math.max(rows.length - 1, 0)}/${rows.length}` });
@@ -186,7 +195,7 @@ export function startFake(port) {
       if (patch.reset) state = fresh();
       if (patch.addReviews) state.reviews.push(...patch.addReviews);
       if (patch.files) Object.assign(state.files, patch.files);
-      for (const k of ['agent', 'photoNim', 'photoDelayMs', 'registerError', 'rateLimited']) if (k in patch) state[k] = patch[k];
+      for (const k of ['agent', 'photoNim', 'photoDelayMs', 'registerError', 'rateLimited', 'agentNote']) if (k in patch) state[k] = patch[k];
       return send(res, 200, { ok: true });
     }
     if (p === '/__ctl') return send(res, 200, state);

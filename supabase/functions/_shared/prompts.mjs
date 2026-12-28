@@ -184,6 +184,13 @@ export function diffAgainstDescriptionMessages(item, afterPhoto, beforeDescripti
   ];
 }
 
+// 0 to 1. A model that answers in percent (35) means 0.35, not "certain". Anything unreadable counts as unsure.
+function readConfidence(value) {
+  const n = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN;
+  if (!(n >= 0 && n <= 100)) return 0;
+  return n > 1 ? n / 100 : n;
+}
+
 export function normalizeDiff(raw) {
   const findings = Array.isArray(raw.findings)
     ? raw.findings
@@ -195,35 +202,45 @@ export function normalizeDiff(raw) {
           severity: ['minor', 'moderate', 'severe'].includes(f.severity) ? f.severity : 'moderate',
         }))
     : [];
-  let confidence = Number(raw.confidence);
-  if (!Number.isFinite(confidence)) confidence = 0;
-  confidence = Math.min(1, Math.max(0, confidence));
   const modelStatus = STATUSES.includes(raw.suggested_status) ? raw.suggested_status : 'NEEDS_HUMAN_REVIEW';
   return {
     change_detected: raw.change_detected === true || raw.change_detected === 'true',
     findings,
     model_status: modelStatus,
-    confidence,
+    confidence: readConfidence(raw.confidence),
     rationale: String(raw.rationale ?? '').slice(0, 500),
   };
+}
+
+// The status and the findings must tell the same story, or a person decides. Otherwise a student could be charged
+// for damage the same answer says was already there at move-in.
+function contradiction(diff) {
+  const added = diff.findings.filter((f) => !f.present_at_move_in);
+  if (diff.model_status === 'NEW_DAMAGE_BILLABLE' && added.length === 0) {
+    return diff.findings.length ? 'It suggests a charge, but says all of the damage was there at move-in.' : 'It suggests a charge, but names no damage.';
+  }
+  if (['NO_CHANGE', 'PRE_EXISTING_DAMAGE'].includes(diff.model_status) && added.length > 0) {
+    return 'It suggests no charge, but lists damage that was not there at move-in.';
+  }
+  return null;
 }
 
 // Step B: money is computed by code from the fee schedule, never by the model.
 export function applyFees(diff, standardCharge) {
   let suggested = diff.model_status;
+  const review_reason = contradiction(diff);
+  if (review_reason) suggested = 'NEEDS_HUMAN_REVIEW';
   if (diff.confidence < MIN_CONFIDENCE) suggested = 'NEEDS_HUMAN_REVIEW';
   let suggestedFine = 0;
   if (suggested === 'NEW_DAMAGE_BILLABLE') {
-    const newFindings = diff.findings.filter((f) => !f.present_at_move_in);
-    const counted = newFindings.length ? newFindings : diff.findings;
-    // Worst severity among the new findings; 'moderate' (full standard charge) if the model listed none
-    const worst = counted.length
-      ? counted.reduce((w, f) => (SEVERITY_RANK[f.severity] > SEVERITY_RANK[w] ? f.severity : w), counted[0].severity)
-      : 'moderate';
+    // Worst severity among the new findings (there is at least one, see contradiction())
+    const worst = diff.findings.filter((f) => !f.present_at_move_in)
+      .reduce((w, f) => (SEVERITY_RANK[f.severity] > SEVERITY_RANK[w] ? f.severity : w), 'minor');
     suggestedFine = Math.round(Number(standardCharge) * SEVERITY_MULTIPLIER[worst] * 100) / 100;
   }
   return {
     ...diff,
+    ...(review_reason ? { review_reason } : {}),
     suggested_status: suggested,
     suggested_fine: suggestedFine,
     waived_if_pre_existing: suggested === 'PRE_EXISTING_DAMAGE' ? Number(standardCharge) : 0,
@@ -263,6 +280,38 @@ export function normalizeMemo(raw, disputedIds) {
       .filter((d) => d && disputedIds.includes(String(d.item_id)))
       .map((d) => ({ item_id: String(d.item_id), brief: String(d.brief ?? '') })),
   };
+}
+
+// The model writes the summary, the note to the student and the dispute briefs, and may put any number in them.
+// Amounts that code did not compute are taken out, so "money never comes from the model" holds for the text too.
+// Allowed: every known charge and any sum of the suggested fines, of the current fines, or of the waived charges.
+/**
+ * @param {ReturnType<typeof normalizeMemo>} memo
+ * @param {{ standard_charge: number, estimated_fine: number }[]} items
+ * @param {{ suggested_fine?: number, waived_if_pre_existing?: number }[]} results
+ */
+export function keepKnownAmounts(memo, items, results) {
+  const cents = (n) => Math.round(Number(n || 0) * 100);
+  const allowed = new Set([0, ...items.map((i) => cents(i.standard_charge))]);
+  for (const list of [results.map((r) => r.suggested_fine), items.map((i) => i.estimated_fine), results.map((r) => r.waived_if_pre_existing)]) {
+    const amounts = list.map(cents).filter((n) => n > 0);
+    let sums = [0];
+    for (const n of amounts.slice(0, 12)) sums = sums.concat(sums.map((s) => s + n)); // 12 items: 4,096 sums at most
+    for (const s of sums) allowed.add(s);
+    allowed.add(amounts.reduce((a, b) => a + b, 0));
+  }
+  const removed = [];
+  const clean = (s) => s.replace(/(?:US)?\$\s?(\d[\d,]*(?:\.\d+)?)|\b(\d[\d,]*(?:\.\d+)?)\s?(?:dollars|USD)\b/gi, (found, a, b) => {
+    if (allowed.has(cents((a ?? b).replaceAll(',', '')))) return found;
+    removed.push(found);
+    return '[amount removed]';
+  });
+  const out = {
+    admin_summary: memo.admin_summary.map(clean),
+    student_note: clean(memo.student_note),
+    dispute_briefs: memo.dispute_briefs.map((d) => ({ ...d, brief: clean(d.brief) })),
+  };
+  return removed.length ? { ...out, amounts_removed: removed } : out;
 }
 
 // ───────────── 4. Review agent (tool calling) ─────────────

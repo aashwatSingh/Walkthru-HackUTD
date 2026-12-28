@@ -117,6 +117,30 @@ test('with a one-image model, the two-step comparison also obeys the deadline', 
   assert.ok(ms < 5_000, `took ${ms} ms`);
 });
 
+const NO_CHANGE = { content: '{"suggested_status":"NO_CHANGE","confidence":0.9,"findings":[]}' };
+const imagesIn = (call) => JSON.stringify(call.messages).match(/data:image/g)?.length ?? 0;
+
+test('one unreadable photo does not move later reviews to the one-image path', async () => {
+  const img = nim.imagePart('AAAA');
+  for (const status of [400, 415]) {
+    calls = [];
+    script = [{ status, error: 'cannot decode image' }, { content: '{}' }, { status, error: 'cannot decode image' }, NO_CHANGE];
+    await assert.rejects(vision.compareImages('vl', { item_name: 'Desk' }, img, img));
+    assert.equal(vision.visionMode(), 'multi-image');
+    await vision.compareImages('vl', { item_name: 'Door' }, img, img);
+    assert.equal(imagesIn(calls.at(-1)), 2, 'the next review still sends both photos together');
+  }
+});
+
+test('a model that takes one image at a time is still recognised, once the photos work on their own', async () => {
+  const img = nim.imagePart('AAAA');
+  script = [{ status: 400, error: 'at most 1 image' }, { content: '{}' }, NO_CHANGE, { content: '{}' }, NO_CHANGE];
+  await vision.compareImages('vl', { item_name: 'Desk' }, img, img);
+  assert.equal(vision.visionMode(), 'single-image');
+  await vision.compareImages('vl', { item_name: 'Door' }, img, img);
+  assert.deepEqual(calls.map(imagesIn), [2, 1, 1, 1, 1], 'the failing two-image attempt is not repeated');
+});
+
 test("the agent's planning call obeys callDeadline", async () => {
   script = [{ delayMs: 15_000, content: '' }];
   const run = () => agent.runAgent({

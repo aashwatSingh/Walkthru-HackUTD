@@ -23,13 +23,29 @@ export const canDispute = (profile, unit, item) =>
   item.condition_status === 'NEW_DAMAGE_BILLABLE' &&
   !item.dispute_reason;
 
+// Housing submitted a phase in the student's place: who reads the record must be able to see that, and why.
+export const closedByHousing = (unit) => [
+  unit?.move_in_closed_reason && { phase: 'Move-in', at: unit.move_in_locked_at, reason: unit.move_in_closed_reason },
+  unit?.move_out_closed_reason && { phase: 'Move-out', at: unit.move_out_locked_at, reason: unit.move_out_closed_reason },
+].filter(Boolean);
+
 export const homeFor = (profile) => (profile?.role === 'admin' ? '/admin' : '/my-unit');
 
 // Where to go after login. Only paths on this site: "/inspect/FH-210A" yes; "//evil.com", "https://…" and "/\\evil.com" no.
-export const safeNext = (next) => (typeof next === 'string' && /^\/(?![/\\])/.test(next) ? next : null);
+// The browser's own URL rules decide: it drops tabs and line breaks, so "/<tab>/evil.com" is really "//evil.com".
+export function safeNext(next) {
+  if (typeof next !== 'string' || !next.startsWith('/')) return null;
+  try {
+    const url = new URL(next, 'https://this.site');
+    return url.origin === 'https://this.site' ? url.pathname + url.search + url.hash : null;
+  } catch {
+    return null;
+  }
+}
 
 // Room codes to try for a new unit, best first: building initials + room ("FH-304B"). Two buildings can share
 // initials (Founders Hall, Fairview Hall), so the later ones are longer or numbered ("FAIH-304B", "FH2-304B").
+// The same room also needs a new code for every new inspection, so there is room for many years of them.
 export function unitCodeCandidates(buildingName, roomNumber) {
   const words = String(buildingName).trim().split(/\s+/).filter(Boolean);
   const clean = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -38,7 +54,7 @@ export function unitCodeCandidates(buildingName, roomNumber) {
   const longer = clean((words[0] || '').slice(0, 3) + words.slice(1).map((w) => w[0]).join(''));
   const list = [`${initials}-${room}`];
   if (longer && longer !== initials) list.push(`${longer}-${room}`);
-  for (let n = 2; n <= 9; n++) list.push(`${initials}${n}-${room}`);
+  for (let n = 2; n <= 40; n++) list.push(`${initials}${n}-${room}`);
   return list;
 }
 

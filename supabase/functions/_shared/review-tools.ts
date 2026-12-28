@@ -12,10 +12,12 @@ export type Item = {
   standard_charge: number;
   before_media_path: string | null;
   before_media_type: string | null;
+  before_sha256?: string | null;
   before_notes: string | null;
   before_captured_at: string | null;
   after_media_path: string | null;
   after_media_type: string | null;
+  after_sha256?: string | null;
   after_notes: string | null;
   after_captured_at: string | null;
   condition_status: string;
@@ -26,11 +28,18 @@ export type Item = {
 export type Review = ReturnType<typeof applyFees>;
 
 // Student text handed to the model: short, and replaced when it reads like instructions to the AI.
-const clip = (s: string | null) =>
+export const clip = (s: string | null) =>
   s == null ? s : looksLikeInstructions(s) ? '[removed: this text reads like instructions to the AI; a human should read it]' : s.slice(0, 600);
 
 export const isPhotoPair = (i: Item) =>
   i.before_media_type === 'image' && i.after_media_type === 'image' && !!i.before_media_path && !!i.after_media_path;
+
+/**
+ * The move-out photo is a copy of the move-in photo. The database refuses that since migration 011; this catches
+ * rooms photographed before it. The sample photos are shared between phases on purpose.
+ */
+export const isSameFile = (i: Item) =>
+  !!i.before_sha256 && i.before_sha256 === i.after_sha256 && !i.after_media_path?.startsWith('/seed/');
 
 /** `compare(item)` runs the vision comparison (cached by the caller); everything else is plain data access. */
 export function buildReviewTools(items: Item[], compare: (item: Item) => Promise<Review>) {

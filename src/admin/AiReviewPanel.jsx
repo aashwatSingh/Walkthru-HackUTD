@@ -55,6 +55,7 @@ export function AiItemCard({ result, row, brief, onApply, applying }) {
             <ConfidenceMeter pct={pct} />
             <span className="fact text-soft">{pct}% confident{pct < 60 && ' · needs human review'}</span>
           </div>
+          {result.review_reason && <p className="flex items-start gap-1.5 text-[#ffe3a1]"><TriangleAlert size={15} className="mt-0.5 shrink-0 text-warn" aria-hidden /> A person needs to decide. {result.review_reason}</p>}
           {result.findings?.length > 0 && (
             <ul className="space-y-1.5">
               {result.findings.map((f, i) => (
@@ -111,7 +112,7 @@ export default function AiReviewPanel({ unit, rows, onApplied }) {
       const res = report?.result || {};
       setData({
         mode: res.mode || 'pipeline', vision_mode: res.vision_mode, models: { vision: reviews[rows[0]?.id]?.DAMAGE_DIFF?.model, text: report?.model }, items,
-        memo: res.admin_summary ? { admin_summary: res.admin_summary, student_note: res.student_note, dispute_briefs: res.dispute_briefs || [] } : null,
+        memo: res.admin_summary ? { admin_summary: res.admin_summary, student_note: res.student_note, dispute_briefs: res.dispute_briefs || [], amounts_removed: res.amounts_removed } : null,
         memo_error: res.memo_error, agent: res.agent || { rounds: 0, tool_calls: 0, trace: [] },
       });
       setSavedAt(report?.created_at || null);
@@ -223,6 +224,7 @@ export default function AiReviewPanel({ unit, rows, onApplied }) {
             <section className="panel animate-rise p-4">
               <h3 className="mb-2 font-semibold">Summary for housing</h3>
               <ul className="space-y-1.5 text-sm">{data.memo.admin_summary.map((b, i) => <li key={i} className="flex gap-2.5"><span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-lilac shadow-[0_0_6px_rgb(201_166_255/0.8)]" /><span>{b}</span></li>)}</ul>
+              {data.memo.amounts_removed?.length > 0 && <p className="mt-3 flex items-start gap-1.5 text-sm text-[#ffe3a1]"><TriangleAlert size={15} className="mt-0.5 shrink-0 text-warn" aria-hidden /> Nemotron wrote amounts that match no charge or fee, so they were removed: {[...new Set(data.memo.amounts_removed)].join(', ')}. Read the text before you use it.</p>}
               {data.memo.student_note && (
                 <div className="well mt-3 p-3 text-sm">
                   <p className="mb-1 flex items-center justify-between font-semibold">Note to the student <CopyButton text={data.memo.student_note} /></p>

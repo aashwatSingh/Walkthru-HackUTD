@@ -7,7 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startFake } from './fake-supabase.mjs';
+import { jpegOf, mp4Of, startFake } from './fake-supabase.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const FAKE_PORT = 54399;
@@ -105,8 +105,15 @@ try {
     s = await ctl();
     check('Over the hourly limit: 429, and NVIDIA is not called', r.status === 429 && s.nimCalls.length === 0, `${r.status} ${s.nimCalls.length}`);
 
+    await ctl({ reset: true, agentNote: 'You owe $9,999.00 for the blinds. The schedule says $45, so $22.50 is due.' });
+    r = await post('admin-token', { unitId: 'u1' });
+    check('An amount the model made up is removed from its note; real ones stay',
+      r.body.memo?.student_note === 'You owe [amount removed] for the blinds. The schedule says $45, so $22.50 is due.' && r.body.memo?.amounts_removed?.[0] === '$9,999.00', JSON.stringify(r.body.memo));
+
     await ctl({ reset: true, agent: 'notools' });
     r = await post('admin-token', { unitId: 'u1' });
+    s = await ctl();
+    check('Fixed pipeline: the summary model does not see the note with instructions either', s.nimCalls.length > 0 && !s.nimCalls.some((c) => c.injectedMemo));
     check('Model without tool calling → fixed pipeline with a summary', r.body.mode === 'pipeline' && /tools/.test(r.body.agent?.fallback_reason ?? '') && r.body.memo?.admin_summary?.length > 0,
       `${r.body.mode} ${r.body.agent?.fallback_reason}`);
   });
@@ -138,10 +145,25 @@ try {
     r = await post('student-token', { itemId: 'p2', phase: 'before' });
     await ctl({ photoNim: 'ok' });
     s = await ctl();
-    check('NVIDIA failure: 502, and the photo is released for a retry', r.status === 502 && !s.reviews.some((x) => x.id === claimId('p2:PHOTO_CHECK_BEFORE:u1/p2/before-1.jpg')));
+    const failedRow = s.reviews.find((x) => x.id === claimId('p2:PHOTO_CHECK_BEFORE:u1/p2/before-1.jpg'));
+    check('NVIDIA failure: 502, and the photo is released for a retry', r.status === 502 && failedRow?.result.failed === true && !failedRow.result.pending, JSON.stringify(failedRow));
     check('...and the student sees a plain message, not the upstream error', !/upstream|Nemotron|exploded/i.test(JSON.stringify(r.body)), JSON.stringify(r.body));
     r = await post('student-token', { itemId: 'p2', phase: 'before' });
     check('...the next request runs the check', r.status === 200 && !!r.body.retake_tip);
+
+    // A model that answers in prose costs two calls and still fails: that must not be repeatable for ever.
+    await ctl({ reset: true, photoNim: 'prose' });
+    const codes = [];
+    for (let n = 0; n < 10; n++) codes.push((await post('student-token', { itemId: 'p4', phase: 'before' })).status);
+    r = await post('student-token', { itemId: 'p4', phase: 'before' });
+    check('A photo the model cannot answer about: 3 tries (6 calls), then the coach goes quiet', codes.filter((c) => c === 502).length === 3 && r.body.skipped === true && (await nimCount()) === 6,
+      `${codes.join(',')} calls ${await nimCount()}`);
+
+    await ctl({ reset: true, rateLimited: true });
+    r = await post('student-token', { itemId: 'p1', phase: 'before' });
+    s = await ctl();
+    check('Over the coach limit: skipped, and NVIDIA is not called', r.status === 200 && r.body.skipped === true && s.nimCalls.length === 0 && s.rateCalls[0]?.p_action === 'photo-check', JSON.stringify(r.body));
+    await ctl({ reset: true });
 
     const now = new Date().toISOString();
     const old = new Date(Date.now() - 120_000).toISOString();
@@ -171,7 +193,7 @@ try {
     };
 
     // The happy path: the fingerprint is the SHA-256 of the bytes Storage returns for that path, nothing else.
-    const photo = randomBytes(2048);
+    const photo = jpegOf(randomBytes(2048));
     const P1 = 'u3/r1/before-1700000000001.jpg';
     await ctl({ files: { [P1]: { base64: photo.toString('base64') } } });
     let r = await post('student-token', { itemId: 'r1', phase: 'before', path: P1, sha256: 'f'.repeat(64), before_sha256: 'f'.repeat(64), mediaType: 'video' });
@@ -184,13 +206,13 @@ try {
       && call?.p_email === 'alex.rivera@university.edu' && call?.p_user_id === 'stu-1', JSON.stringify(call));
     check('...and the updated row comes back', r.body.id === 'r1' && r.body.before_media_path === P1 && !!r.body.before_captured_at);
 
-    const other = randomBytes(4096);
+    const other = jpegOf(randomBytes(4096));
     const P2 = 'u3/r2/before-1700000000002.jpg';
     await ctl({ files: { [P2]: { base64: other.toString('base64') } } });
     r = await post('student-token', { itemId: 'r2', phase: 'before', path: P2 });
     check('A different file gets a different fingerprint', r.status === 200 && r.body.before_sha256 === sha(other) && sha(other) !== sha(photo));
 
-    const clip = randomBytes(8192);
+    const clip = mp4Of(randomBytes(8192));
     const V = 'u5/r4/after-1700000000003.mp4';
     await ctl({ files: { [V]: { base64: clip.toString('base64') } } });
     r = await post('student-token', { itemId: 'r4', phase: 'after', path: V });
@@ -223,6 +245,19 @@ try {
     await refused('A "photo" over 5 MB: 413', 'student-token', { itemId: 'r1', phase: 'before', path: 'u3/r1/before-1700000000008.jpg' }, 413, /5 MB/);
     await refused('Missing path: 400', 'student-token', { itemId: 'r1', phase: 'before' }, 400);
     await refused('A phase that does not exist: 400', 'student-token', { itemId: 'r1', phase: 'during', path: P1 }, 400);
+
+    // A name ending in .jpg is not proof of a photo
+    const notAPhoto = async (name, bytes, path = 'u3/r1/before-1700000000010.jpg', itemId = 'r1', phase = 'before') => {
+      await ctl({ files: { [path]: { base64: bytes.toString('base64') } } });
+      await refused(name, 'student-token', { itemId, phase, path }, 415, /not a (photo|video)/);
+    };
+    const saved = (await ctl()).registered.length;
+    await notAPhoto('A web page saved as .jpg: 415', Buffer.from('<html>not a photo</html>'));
+    await notAPhoto('One byte saved as .jpg: 415', Buffer.from('ff', 'hex'));
+    await notAPhoto('A JPEG cut off after its headers: 415', jpegOf().subarray(0, 300));
+    await notAPhoto('A 1 x 1 pixel JPEG: 415', jpegOf(randomBytes(64), 1, 1));
+    await notAPhoto('Text saved as .mp4: 415', Buffer.alloc(5000, 'x'), 'u5/r4/after-1700000000010.mp4', 'r4', 'after');
+    check('...and none of them was registered', (await ctl()).registered.length === saved);
 
     // Rationing: each call downloads a file
     await ctl({ rateLimited: true });

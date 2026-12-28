@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import { EvidenceFrame, MediaView, Seal, Segmented, StatusBadge, Ticker, ZoneBadge } from '../components/ui.jsx';
 import CompareSlider from '../admin/CompareSlider.jsx';
 import DisputeDialog from './DisputeDialog.jsx';
-import { canDispute } from '../lib/rules.js';
+import { canDispute, closedByHousing } from '../lib/rules.js';
 import { fmtUtc, money } from '../lib/format.js';
 
 const LIT = { NEW_DAMAGE_BILLABLE: 'rose', DISPUTE_UNDER_REVIEW: 'amber', NO_CHANGE: 'matrix' };
@@ -46,6 +46,12 @@ export default function StudentSummary({ unit, items, onItemChanged }) {
           </div>
         </div>
       )}
+
+      {closedByHousing(unit).map((c) => (
+        <p key={c.phase} className="animate-rise rounded-xl border border-warn/45 bg-warn/10 p-4 text-sm text-[#ffe3a1]">
+          <b>Housing submitted your {c.phase.toLowerCase()}</b> (<span className="font-mono text-xs">{fmtUtc(c.at)}</span>): {c.reason}
+        </p>
+      ))}
 
       {completed && (
         <dl className="panel grid grid-cols-3 divide-x divide-line overflow-hidden text-center">
